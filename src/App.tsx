@@ -916,6 +916,8 @@ export default function App() {
             {currentView === 'testimonials' && (
               <TestimonialsPage
                 onBack={() => setCurrentView('home')}
+                isAdmin={role === 'admin'}
+                onToast={showToast}
                 uid={uid}
                 userName={role === 'visitor' ? '' : displayName}
                 userRole={role === 'imam' ? 'imam' : role === 'mosque' ? 'mosque' : 'visitor'}
