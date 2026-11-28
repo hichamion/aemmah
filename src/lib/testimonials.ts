@@ -106,6 +106,22 @@ export function useTestimonials(all = false): { items: Testimonial[]; loaded: bo
 }
 
 export const setTestimonialStatus = (id: string, status: TestimonialStatus) => updateDoc(doc(db, 'testimonials', id), { status });
+/** Admin: corrects an opinion (name, role, introduction, answers). */
+export async function updateTestimonial(id: string, f: Pick<Testimonial, 'name' | 'role' | 'bio' | 'idea' | 'design' | 'suggestions' | 'text'>) {
+  const cut = (v: string | undefined, n: number) => (v || '').trim().slice(0, n);
+  const data: Record<string, string> = {
+    name: cut(f.name, 80),
+    role: f.role,
+    bio: cut(f.bio, 120),
+    idea: cut(f.idea, TESTIMONIAL_MAX),
+    design: cut(f.design, TESTIMONIAL_MAX),
+    suggestions: cut(f.suggestions, TESTIMONIAL_MAX),
+    editedAt: nowIso(),
+  };
+  if (f.text !== undefined) data.text = cut(f.text, 800);
+  await updateDoc(doc(db, 'testimonials', id), data);
+}
+
 export const setTestimonialPinned = (id: string, pinned: boolean) => updateDoc(doc(db, 'testimonials', id), { pinned });
 export const deleteTestimonial = async (id: string) => {
   await deleteDoc(doc(db, 'testimonialContacts', id)).catch(() => {});

@@ -370,9 +370,16 @@ service cloud.firestore {
         && incoming().status == 'pending'
         && (!incoming().keys().hasAny(['uid']) || (signedIn() && incoming().uid == me()));
       // The admin approves / hides and pins (pinned ones are shown first).
-      allow update: if isAdmin() && changedKeys().hasOnly(['status', 'pinned'])
+      // The admin approves / hides, pins, and may correct the text (name, introduction, answers).
+      allow update: if isAdmin()
+        && changedKeys().hasOnly(['status', 'pinned', 'name', 'role', 'bio', 'city', 'idea', 'design', 'suggestions', 'text', 'editedAt'])
         && incoming().status in ['pending', 'approved', 'rejected']
-        && incoming().get('pinned', false) is bool;
+        && incoming().get('pinned', false) is bool
+        && nonEmpty(incoming().name, 80)
+        && incoming().role in ['imam', 'mosque', 'visitor']
+        && str(incoming().get('bio', ''), 120) && str(incoming().get('city', ''), 80)
+        && str(incoming().get('idea', ''), 600) && str(incoming().get('design', ''), 600) && str(incoming().get('suggestions', ''), 600)
+        && str(incoming().get('text', ''), 800) && str(incoming().get('editedAt', ''), 40);
       allow delete: if isAdmin();
     }
 

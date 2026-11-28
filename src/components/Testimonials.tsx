@@ -1,23 +1,39 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Loader2, MessageSquareQuote, Pin, Quote } from 'lucide-react';
-import { QUESTIONS, submitTestimonial, Testimonial, TESTIMONIAL_MAX, TESTIMONIAL_MIN, TESTIMONIAL_ROLES, TestimonialRole, useTestimonials } from '../lib/testimonials';
+import { ArrowRight, CheckCircle2, Edit3, Loader2, MessageSquareQuote, Pin, Quote, Trash2 } from 'lucide-react';
+import { deleteTestimonial, QUESTIONS, submitTestimonial, Testimonial, TESTIMONIAL_MAX, TESTIMONIAL_MIN, TESTIMONIAL_ROLES, TestimonialRole, useTestimonials } from '../lib/testimonials';
 import { formatDate } from '../utils/helpers';
 import { t } from '../i18n';
+import { TestimonialEditor } from './TestimonialEditor';
 
 const roleLabel = (r: TestimonialRole) => t(TESTIMONIAL_ROLES.find((x) => x.value === r)?.label || '');
 
 /** One opinion: the answers to the questions, then who wrote it (name, short introduction). */
-export const TestimonialCard: React.FC<{ item: Testimonial; className?: string }> = ({ item, className = '' }) => {
+export const TestimonialCard: React.FC<{ item: Testimonial; className?: string; onEdit?: () => void; onDelete?: () => void }> = ({ item, className = '', onEdit, onDelete }) => {
   const answers = QUESTIONS.filter((q) => (item[q.key] || '').trim());
   return (
     <figure className={`bg-white rounded-2xl border p-5 shadow-sm flex flex-col gap-3 h-full ${item.pinned ? 'border-amber-300 ring-2 ring-amber-200' : 'border-slate-200'} ${className}`}>
       <div className="flex items-center justify-between">
         <Quote className="w-6 h-6 text-amber-400 shrink-0" aria-hidden />
-        {item.pinned && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-            <Pin className="w-3 h-3" /> {t('رأي مختار')}
-          </span>
-        )}
+        <span className="flex items-center gap-1.5">
+          {item.pinned && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+              <Pin className="w-3 h-3" /> {t('رأي مختار')}
+            </span>
+          )}
+          {/* Admin only */}
+          {onEdit && (
+            <button type="button" onClick={onEdit} title="تعديل" aria-label="تعديل الرأي"
+              className="w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 flex items-center justify-center cursor-pointer">
+              <Edit3 className="w-4 h-4" />
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" onClick={onDelete} title="حذف" aria-label="حذف الرأي"
+              className="w-8 h-8 rounded-full bg-red-100 hover:bg-red-200 text-red-700 flex items-center justify-center cursor-pointer">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </span>
       </div>
       <div className="flex-1 space-y-3">
         {answers.map((q) => (
@@ -158,8 +174,28 @@ export const TestimonialForm: React.FC<{ uid?: string | null; defaultName?: stri
 };
 
 /** Page «What they said about Aemmah»: pinned opinions, then all others, then the form. */
-export const TestimonialsPage: React.FC<{ onBack: () => void; uid?: string | null; userName?: string; userRole?: TestimonialRole }> = ({ onBack, uid, userName, userRole }) => {
+export const TestimonialsPage: React.FC<{
+  onBack: () => void;
+  uid?: string | null;
+  userName?: string;
+  userRole?: TestimonialRole;
+  /** Admin: edit / delete buttons on each card. */
+  isAdmin?: boolean;
+  onToast?: (msg: string, kind?: 'success' | 'error') => void;
+}> = ({ onBack, uid, userName, userRole, isAdmin, onToast }) => {
   const { items, loaded } = useTestimonials();
+  const [editing, setEditing] = useState<Testimonial | null>(null);
+  const toast = onToast || (() => {});
+  const remove = async (it: Testimonial) => {
+    if (!window.confirm(`حذف رأي «${it.name}» نهائياً؟`)) return;
+    try {
+      await deleteTestimonial(it.id);
+      toast('حُذف الرأي.');
+    } catch (e) {
+      toast((e as { code?: string })?.code || 'تعذر الحذف.', 'error');
+    }
+  };
+  const adminProps = (it: Testimonial) => (isAdmin ? { onEdit: () => setEditing(it), onDelete: () => remove(it) } : {});
   const pinned = items.filter((i) => i.pinned);
   const others = items.filter((i) => !i.pinned);
   return (
@@ -184,17 +220,18 @@ export const TestimonialsPage: React.FC<{ onBack: () => void; uid?: string | nul
       {pinned.length > 0 && (
         <div className="space-y-3">
           <h2 className="text-lg font-black text-amber-300 flex items-center gap-2"><Pin className="w-4 h-4" /> {t('آراء مختارة')}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{pinned.map((it) => <TestimonialCard key={it.id} item={it} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{pinned.map((it) => <TestimonialCard key={it.id} item={it} {...adminProps(it)} />)}</div>
         </div>
       )}
       {others.length > 0 && (
         <div className="space-y-3">
           {pinned.length > 0 && <h2 className="text-lg font-black text-white">{t('كل الآراء')}</h2>}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{others.map((it) => <TestimonialCard key={it.id} item={it} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{others.map((it) => <TestimonialCard key={it.id} item={it} {...adminProps(it)} />)}</div>
         </div>
       )}
 
       <TestimonialForm uid={uid} defaultName={userName} defaultRole={userRole} />
+      {editing && <TestimonialEditor item={editing} onClose={() => setEditing(null)} onToast={toast} />}
     </section>
   );
 };

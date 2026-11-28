@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Pin, PinOff, Trash2, XCircle } from 'lucide-react';
-import { deleteTestimonial, loadTestimonialContacts, QUESTIONS, setTestimonialPinned, setTestimonialStatus, TESTIMONIAL_ROLES, TestimonialStatus, useTestimonials } from '../lib/testimonials';
+import { CheckCircle2, Edit3, Pin, PinOff, Trash2, XCircle } from 'lucide-react';
+import { TestimonialEditor } from './TestimonialEditor';
+import { deleteTestimonial, loadTestimonialContacts, QUESTIONS, Testimonial, setTestimonialPinned, setTestimonialStatus, TESTIMONIAL_ROLES, TestimonialStatus, useTestimonials } from '../lib/testimonials';
 import { formatDate } from '../utils/helpers';
 
 /** Admin: opinions about the platform. Nothing is public until approved here. */
 export const TestimonialsAdmin: React.FC<{ onToast: (msg: string, kind?: 'success' | 'error') => void }> = ({ onToast }) => {
   const { items, loaded } = useTestimonials(true);
   const [filter, setFilter] = useState<TestimonialStatus>('pending');
+  const [editing, setEditing] = useState<Testimonial | null>(null);
   // Private e-mail / phone left by the authors (not part of the public opinion).
   const [contacts, setContacts] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -78,6 +80,10 @@ export const TestimonialsAdmin: React.FC<{ onToast: (msg: string, kind?: 'succes
                     <XCircle className="w-3.5 h-3.5" /> {it.status === 'approved' ? 'إخفاء' : 'رفض'}
                   </button>
                 )}
+                <button type="button" onClick={() => setEditing(it)}
+                  className="inline-flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs cursor-pointer">
+                  <Edit3 className="w-3.5 h-3.5" /> تعديل
+                </button>
                 <button type="button" onClick={() => window.confirm('حذف هذا الرأي نهائياً؟') && act(() => deleteTestimonial(it.id), 'حُذف الرأي.')}
                   className="inline-flex items-center gap-1 bg-red-100 hover:bg-red-200 text-red-700 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer">
                   <Trash2 className="w-3.5 h-3.5" /> حذف
@@ -87,6 +93,7 @@ export const TestimonialsAdmin: React.FC<{ onToast: (msg: string, kind?: 'succes
           ))}
         </ul>
       )}
+      {editing && <TestimonialEditor item={editing} onClose={() => setEditing(null)} onToast={onToast} />}
     </div>
   );
 };
