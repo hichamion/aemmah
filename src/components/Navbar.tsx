@@ -106,7 +106,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2.5 text-start cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
           >
             <LogoMark className="w-10 h-10 shadow-xs rounded-xl" />
-            <span className="text-xl sm:text-2xl font-black tracking-tight text-white font-amiri">
+            <span className="text-2xl sm:text-3xl text-white font-arabswell">
               {t('منصة أئمة')}
             </span>
           </button>

@@ -66,7 +66,7 @@ export const TestimonialsHome: React.FC<{ onOpenTestimonials: () => void }> = ({
   return (
     <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-2xl sm:text-3xl font-black text-white">{t('ماذا قالوا عن منصة أئمة')}</h2>
+        <h2 className="text-2xl sm:text-3xl font-arabswell text-white">{t('ماذا قالوا عن منصة أئمة')}</h2>
         <button type="button" onClick={onOpenTestimonials} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm cursor-pointer">
           <MessageSquareQuote className="w-4 h-4" /> {t('كل الآراء ({n}) — وأضف رأيك', { n: items.length })}
         </button>

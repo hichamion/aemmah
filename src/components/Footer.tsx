@@ -50,7 +50,7 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
               <LogoMark className="w-10 h-10" />
-              <span className="text-white text-lg font-black font-amiri tracking-wide">
+              <span className="text-white text-xl font-arabswell">
                 {t('منصة أئمة')} {isRtl() && <span className="text-amber-400 font-sans text-sm font-bold">Aemmah</span>}
               </span>
             </div>

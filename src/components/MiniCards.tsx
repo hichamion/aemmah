@@ -83,7 +83,7 @@ export const ImamMiniCard: React.FC<ImamMiniCardProps> = ({ imam, contactBlock, 
           />
         </div>
         <div className="relative z-10 min-w-0 text-white">
-          <h3 dir="auto" className="font-black text-2xl sm:text-[1.7rem] font-amiri leading-snug line-clamp-2">{imam.name}</h3>
+          <h3 dir="auto" className="text-2xl sm:text-[1.7rem] font-arabswell leading-snug line-clamp-2">{imam.name}</h3>
           <p className={`${tone.title} text-sm font-black`}>{imamTitle(imam.titles)}</p>
           {kh && (
             <span className="inline-flex items-center gap-1 mt-1 me-1 text-[11px] font-black bg-amber-300 text-[#4f1029] px-2 py-0.5 rounded-full">
@@ -272,7 +272,7 @@ export const ImamCompactCard: React.FC<{ imam: ImamProfile; onOpen: () => void }
       <div className="p-4 flex gap-3 flex-1">
         <img src={getSafeImamAvatar(imam.photo)} alt="" loading="lazy" className={`w-16 h-16 rounded-2xl object-cover border-2 bg-white shrink-0 ${tone.ring}`} />
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 dir="auto" className="font-black text-lg font-amiri leading-snug text-slate-900 line-clamp-1">{imam.name}</h3>
+          <h3 dir="auto" className="text-lg font-arabswell leading-snug text-slate-900 line-clamp-1">{imam.name}</h3>
           <p className="text-xs font-black text-emerald-800 line-clamp-1">{imamTitle(imam.titles)}</p>
           {imam.currentJob && <p dir="auto" className="text-xs text-slate-600 line-clamp-1 flex items-center gap-1"><Briefcase className="w-3 h-3 shrink-0 text-amber-500" /> {imam.currentJob}</p>}
           <p className="text-xs text-slate-600 line-clamp-1 flex items-center gap-1">
