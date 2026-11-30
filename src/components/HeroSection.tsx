@@ -209,9 +209,9 @@ export const HeroSection: React.FC<HeroSectionProps> = (props) => {
             ) : (
               <>
                 <h1 className="sm:hidden text-lg font-black">
-                  {t('مرحباً بك في')} <span className="brass-text">{t('منصة أئمة')}</span>
+                  {t('مرحباً بك في')} <span className="brass-text font-arabswell text-xl">{t('منصة أئمة')}</span>
                 </h1>
-                <p className="hidden sm:block text-7xl font-maghribi leading-none drop-shadow-lg" aria-hidden>
+                <p className="hidden sm:block text-7xl font-arabswell leading-tight drop-shadow-lg" aria-hidden>
                   {isRtl() ? (
                     <>
                       منصة <span className="brass-text">أئمة</span>
@@ -397,7 +397,7 @@ const PromoCarousel: React.FC<{ slides: Slide[] }> = ({ slides }) => {
                       {s.chip}
                     </span>
                   )}
-                  <h2 className="text-lg min-[400px]:text-xl sm:text-[2.1rem] font-kufi leading-snug text-white">{s.title}</h2>
+                  <h2 className="text-lg min-[400px]:text-xl sm:text-[2.1rem] font-arabswell leading-snug text-white">{s.title}</h2>
                   <p className="hidden sm:block text-sm text-white/95 leading-relaxed">{s.text}</p>
                   {s.cta && <button
                     onClick={s.onClick}
@@ -505,7 +505,7 @@ const AccessCard: React.FC<{
       </span>
 
       <div className="space-y-1 sm:space-y-2 text-center sm:text-start [text-shadow:0_2px_12px_rgba(0,0,0,0.65)]">
-        <h2 className="text-[1.02rem] min-[400px]:text-lg sm:text-[2.6rem] font-kufi leading-snug">{title}</h2>
+        <h2 className="text-[1.02rem] min-[400px]:text-lg sm:text-[2.6rem] font-arabswell leading-snug">{title}</h2>
         <p className="sm:hidden text-[11px] font-bold text-white leading-relaxed">{short}</p>
         <p className="hidden sm:block text-[0.95rem] font-semibold text-white leading-relaxed max-w-md">{text}</p>
       </div>
@@ -599,7 +599,7 @@ const FAQ = [
 
 const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="text-center space-y-2">
-    <h2 className="text-3xl sm:text-4xl font-kufi text-parchment drop-shadow-sm">{children}</h2>
+    <h2 className="text-3xl sm:text-4xl font-arabswell text-parchment drop-shadow-sm">{children}</h2>
     <div className="flex items-center justify-center gap-2 text-brass-500" aria-hidden>
       <span className="h-px w-10 bg-gradient-to-l from-brass-400 to-transparent" />
       <span className="w-2 h-2 rotate-45 bg-brass-400" />

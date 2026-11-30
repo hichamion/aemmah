@@ -87,6 +87,17 @@
  * Otherwise the bundled Maghribi-style Ruwudu font is used.
  */
 
+/*
+ * ArabSwell (public/fonts/arabswell.woff, declared in index.html): the platform name, the section titles
+ * and the imam names on the cards. The font has a single weight, so no fake bold is drawn over it.
+ */
+.font-arabswell {
+  font-family: 'ArabSwell', 'Amiri', serif;
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.6;
+}
+
 .font-maghribi {
   font-family: 'AemmahAndalusi', 'Ruwudu', 'Amiri', serif;
   font-weight: 700;
