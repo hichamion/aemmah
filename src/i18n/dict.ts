@@ -7605,5 +7605,95 @@ export const DICT: Record<string, Entry> = {
   "fr": "Ijaza dans la lecture Hafs (d'après 'Âsim) avec une chaîne ininterrompue jusqu'au Prophète (paix et bénédictions sur lui)",
   "de": "Idschaza in der Lesart Hafs (nach 'Asim) mit lückenloser Kette bis zum Propheten (Friede sei mit ihm)",
   "tr": "Hafs (Âsım) rivayetinde Hz. Peygamber'e (s.a.v.) kadar kesintisiz senetli icazet"
+ },
+ "المحادثات ({n})": {
+  "en": "Conversations ({n})",
+  "fr": "Conversations ({n})",
+  "de": "Unterhaltungen ({n})",
+  "tr": "Sohbetler ({n})"
+ },
+ "جميع المحادثات ({n})": {
+  "en": "All conversations ({n})",
+  "fr": "Toutes les conversations ({n})",
+  "de": "Alle Unterhaltungen ({n})",
+  "tr": "Tüm sohbetler ({n})"
+ },
+ "قُرئت {time}": {
+  "en": "Read {time}",
+  "fr": "Lu {time}",
+  "de": "Gelesen {time}",
+  "tr": "Okundu {time}"
+ },
+ "قُرئت": {
+  "en": "Read",
+  "fr": "Lu",
+  "de": "Gelesen",
+  "tr": "Okundu"
+ },
+ "أُرسلت": {
+  "en": "Sent",
+  "fr": "Envoyé",
+  "de": "Gesendet",
+  "tr": "Gönderildi"
+ },
+ "رجوع إلى المحادثات": {
+  "en": "Back to conversations",
+  "fr": "Retour aux conversations",
+  "de": "Zurück zu den Unterhaltungen",
+  "tr": "Sohbetlere dön"
+ },
+ "{n} رسالة": {
+  "en": "{n} messages",
+  "fr": "{n} messages",
+  "de": "{n} Nachrichten",
+  "tr": "{n} mesaj"
+ },
+ "دعوة لمقابلة": {
+  "en": "Interview invitation",
+  "fr": "Invitation à un entretien",
+  "de": "Einladung zum Gespräch",
+  "tr": "Görüşme daveti"
+ },
+ "اكتب ردك إلى {name}...": {
+  "en": "Write your reply to {name}...",
+  "fr": "Écrivez votre réponse à {name}...",
+  "de": "Ihre Antwort an {name}...",
+  "tr": "{name} kişisine yanıtınızı yazın..."
+ },
+ "الرد": {
+  "en": "Reply",
+  "fr": "Réponse",
+  "de": "Antwort",
+  "tr": "Yanıt"
+ },
+ "اختر محادثة من القائمة.": {
+  "en": "Choose a conversation from the list.",
+  "fr": "Choisissez une conversation dans la liste.",
+  "de": "Wählen Sie eine Unterhaltung aus der Liste.",
+  "tr": "Listeden bir sohbet seçin."
+ },
+ "🌍 الدول التي ينتمي إليها الأئمة": {
+  "en": "🌍 Imams' countries of origin",
+  "fr": "🌍 Pays d'origine des imams",
+  "de": "🌍 Herkunftsländer der Imame",
+  "tr": "🌍 İmamların geldiği ülkeler"
+ },
+ "حسب الجنسية المذكورة في ملفات الأئمة": {
+  "en": "By the nationality stated in the imams' profiles",
+  "fr": "Selon la nationalité indiquée dans les profils",
+  "de": "Nach der in den Profilen angegebenen Staatsangehörigkeit",
+  "tr": "Profillerde belirtilen uyruğa göre"
+ },
+ "{n} دولة": {
+  "en": "{n} countries",
+  "fr": "{n} pays",
+  "de": "{n} Länder",
+  "tr": "{n} ülke"
+ },
+ "لا توجد بيانات بعد.": {
+  "en": "No data yet.",
+  "fr": "Pas encore de données.",
+  "de": "Noch keine Daten.",
+  "tr": "Henüz veri yok."
  }
 };

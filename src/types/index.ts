@@ -218,6 +218,8 @@ export interface PlatformMessage {
   content: string;
   sentAt: string;
   isRead: boolean;
+  /** When the receiver opened it (shown to the sender as «قُرئت»). Missing on older messages. */
+  readAt?: string;
   category: 'interview' | 'application' | 'admin_alert' | 'direct_inquiry';
   relatedMosqueId?: string;
   relatedImamId?: string;

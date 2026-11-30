@@ -692,7 +692,12 @@ export async function sendMessage(msg: NewMessage) {
 }
 
 export async function markMessageRead(id: string) {
-  await updateDoc(doc(db, 'messages', id), { isRead: true });
+  try {
+    await updateDoc(doc(db, 'messages', id), { isRead: true, readAt: nowIso() });
+  } catch {
+    // Security rules published before «readAt» existed: still mark it as read.
+    await updateDoc(doc(db, 'messages', id), { isRead: true });
+  }
 }
 
 export async function deleteMessage(id: string) {

@@ -1,18 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ADMIN_INBOX, PlatformMessage, ImamProfile, MosqueJob } from '../types';
 import type { NewMessage } from '../lib/db';
-import { formatDate } from '../utils/helpers';
 import {
   Send,
   ShieldCheck,
   Trash2,
-  Reply,
   Plus,
   Calendar,
   X,
   Loader2,
+  Check,
+  CheckCheck,
+  ArrowRight,
+  MessageCircle,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, locale } from '../i18n';
 
 export interface InboxProps {
   currentUid: string;
@@ -39,6 +41,46 @@ const ALL = '__all__';
 
 type RecipientType = 'mosque' | 'imam' | 'admin';
 
+/** All messages exchanged with one person (or with the administration). */
+interface Conversation {
+  key: string;
+  uid: string;
+  type: 'imam' | 'mosque' | 'admin';
+  name: string;
+  messages: PlatformMessage[];
+  last: PlatformMessage;
+  unread: number;
+}
+
+/** Short time for the chat: today → 14:05, otherwise 3 Dec 14:05. */
+const chatTime = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} ${time}`;
+};
+
+const typeLabel = (type: 'imam' | 'mosque' | 'admin') =>
+  type === 'admin' ? t('الإدارة') : type === 'mosque' ? t('مسجد') : t('إمام');
+
+/** ✓ sent, ✓✓ read (with the time it was read). */
+const ReadReceipt: React.FC<{ msg: PlatformMessage; light?: boolean }> = ({ msg, light }) =>
+  msg.isRead ? (
+    <span className={`inline-flex items-center gap-0.5 ${light ? 'text-sky-200' : 'text-sky-600'}`}
+      title={msg.readAt ? t('قُرئت {time}', { time: chatTime(msg.readAt) }) : t('قُرئت')}>
+      <CheckCheck className="w-3.5 h-3.5" aria-hidden />
+      <span>{msg.readAt ? t('قُرئت {time}', { time: chatTime(msg.readAt) }) : t('قُرئت')}</span>
+    </span>
+  ) : (
+    <span className={`inline-flex items-center gap-0.5 ${light ? 'text-white/70' : 'text-slate-400'}`}>
+      <Check className="w-3.5 h-3.5" aria-hidden />
+      <span>{t('أُرسلت')}</span>
+    </span>
+  );
+
 export const InboxCenter: React.FC<InboxCenterProps> = ({
   currentRole,
   currentUid,
@@ -60,11 +102,14 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
     m.receiverUid === currentUid || (currentRole === 'admin' && m.receiverUid === ADMIN_INBOX);
   const isSentByMe = (m: PlatformMessage) => m.senderUid === currentUid;
 
-  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  /** Phones show either the list or the open conversation. */
+  const [showChatOnMobile, setShowChatOnMobile] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'admin' | 'interview' | 'unread'>('all');
   const [replyText, setReplyText] = useState('');
   const [isComposing, setIsComposing] = useState(false);
   const [sending, setSending] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   const defaultRecipientType: RecipientType = currentRole === 'imam' ? 'mosque' : currentRole === 'mosque' ? 'imam' : 'imam';
   const [newRecipientType, setNewRecipientType] = useState<RecipientType>(defaultRecipientType);
@@ -89,39 +134,70 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
     else setNewRecipientId('');
   }, [newRecipientType, recipientMosques.length, recipientImams.length]);
 
-  const filteredMessages = userMessages.filter((m) => {
-    if (filterType === 'admin') return m.senderType === 'admin' || m.receiverType === 'admin';
-    if (filterType === 'interview') return m.category === 'interview';
-    if (filterType === 'unread') return !m.isRead && isIncoming(m);
+  /** The other side of a message: one conversation per person (the administration counts as one person). */
+  const counterpartOf = (m: PlatformMessage): Omit<Conversation, 'messages' | 'last' | 'unread'> => {
+    const adminSide = { key: ADMIN_INBOX, uid: ADMIN_INBOX, type: 'admin' as const, name: t('إدارة منصة أئمة') };
+    if (isIncoming(m)) {
+      if (m.senderType === 'admin' && currentRole !== 'admin') return adminSide;
+      return { key: m.senderUid, uid: m.senderUid, type: m.senderType, name: m.senderName };
+    }
+    if (m.receiverUid === ADMIN_INBOX || (m.receiverType === 'admin' && currentRole !== 'admin')) return adminSide;
+    return { key: m.receiverUid, uid: m.receiverUid, type: m.receiverType, name: m.receiverName };
+  };
+
+  const conversations = useMemo(() => {
+    const map = new Map<string, Conversation>();
+    // Oldest first, so each conversation reads top to bottom and keeps the latest name.
+    [...userMessages].sort((a, b) => a.sentAt.localeCompare(b.sentAt)).forEach((m) => {
+      const c = counterpartOf(m);
+      const conv = map.get(c.key) || { ...c, messages: [], last: m, unread: 0 };
+      if (c.type !== 'admin' || currentRole === 'admin') conv.name = c.name || conv.name;
+      conv.messages.push(m);
+      conv.last = m;
+      if (!m.isRead && isIncoming(m)) conv.unread += 1;
+      map.set(c.key, conv);
+    });
+    return Array.from(map.values()).sort((a, b) => b.last.sentAt.localeCompare(a.last.sentAt));
+  }, [userMessages, currentUid, currentRole]);
+
+  const filteredConversations = conversations.filter((c) => {
+    if (filterType === 'admin') return c.type === 'admin' || c.messages.some((m) => m.senderType === 'admin');
+    if (filterType === 'interview') return c.messages.some((m) => m.category === 'interview');
+    if (filterType === 'unread') return c.unread > 0;
     return true;
   });
 
-  const selectedMessage = userMessages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
+  const selected = conversations.find((c) => c.key === selectedKey) || filteredConversations[0];
 
-  // Mark the message shown in the detail pane as read.
+  // Opening a conversation marks every message received in it as read (the sender then sees «قُرئت»).
+  const unreadInSelected = (selected?.messages || []).filter((m) => !m.isRead && isIncoming(m)).map((m) => m.id);
   useEffect(() => {
-    if (selectedMessage && !selectedMessage.isRead && isIncoming(selectedMessage)) {
-      onMarkAsRead(selectedMessage.id);
-    }
-  }, [selectedMessage?.id]);
+    if (!selected) return;
+    // On phones the list is shown first: nothing is read until the conversation is opened.
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches && !showChatOnMobile) return;
+    unreadInSelected.forEach((id) => onMarkAsRead(id));
+  }, [selected?.key, unreadInSelected.join(','), showChatOnMobile]);
 
-  const handleSelectMessage = (msg: PlatformMessage) => {
-    setSelectedMessageId(msg.id);
+  // Keep the newest message in view.
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ block: 'end' });
+  }, [selected?.key, selected?.messages.length, showChatOnMobile]);
+
+  const openConversation = (key: string) => {
+    setSelectedKey(key);
+    setReplyText('');
+    setShowChatOnMobile(true);
   };
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyText.trim() || !selectedMessage) return;
-
-    // Reply goes to the other participant of the conversation.
-    const incoming = isIncoming(selectedMessage);
-    const otherUid = incoming ? selectedMessage.senderUid : selectedMessage.receiverUid;
-    const otherType = incoming ? selectedMessage.senderType : selectedMessage.receiverType;
-    const otherName = incoming ? selectedMessage.senderName : selectedMessage.receiverName;
+    if (!replyText.trim() || !selected) return;
 
     // Messages to the administration always go to the shared admin inbox.
-    const receiverUid = otherType === 'admin' && currentRole !== 'admin' ? ADMIN_INBOX : otherUid;
+    const receiverUid = selected.type === 'admin' && currentRole !== 'admin' ? ADMIN_INBOX : selected.uid;
     if (!receiverUid || receiverUid === currentUid) return;
+    const last = selected.last;
+    const baseSubject = last.subject.replace(/^رد: /, '');
 
     setSending(true);
     const ok = await onSendMessage({
@@ -129,13 +205,13 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
       senderType: currentRole,
       senderName: currentName,
       receiverUid,
-      receiverType: otherType,
-      receiverName: otherName,
-      subject: selectedMessage.subject.startsWith('رد: ') ? selectedMessage.subject : `رد: ${selectedMessage.subject}`,
+      receiverType: selected.type,
+      receiverName: selected.type === 'admin' && currentRole !== 'admin' ? 'إدارة منصة أئمة' : selected.name,
+      subject: `رد: ${baseSubject}`.slice(0, 200),
       content: replyText,
-      category: selectedMessage.category,
-      relatedMosqueId: selectedMessage.relatedMosqueId,
-      relatedImamId: selectedMessage.relatedImamId,
+      category: last.category,
+      relatedMosqueId: last.relatedMosqueId,
+      relatedImamId: last.relatedImamId,
     });
     setSending(false);
     if (ok) setReplyText('');
@@ -216,6 +292,7 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
       setIsComposing(false);
       setNewSubject('');
       setNewContent('');
+      openConversation(newRecipientType === 'admin' ? ADMIN_INBOX : receiverUid);
     }
   };
 
@@ -277,7 +354,7 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
               : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
           }`}
         >
-          {t('جميع الرسائل ({n})', { n: userMessages.length })}
+          {t('جميع المحادثات ({n})', { n: conversations.length })}
         </button>
 
         <button
@@ -321,170 +398,159 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
         </button>
       </div>
 
-      {/* Main Inbox Layout: 2 Columns (List + Detail) */}
+      {/* Conversations (one per person) + the open conversation as a chat */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[460px]">
-        
-        {/* Left / Message List Column */}
-        <div className="lg:col-span-5 border border-slate-200 rounded-2xl overflow-hidden flex flex-col bg-slate-50">
+
+        {/* Conversation list */}
+        <div className={`lg:col-span-5 border border-slate-200 rounded-2xl overflow-hidden flex-col bg-slate-50 ${showChatOnMobile ? 'hidden lg:flex' : 'flex'}`}>
           <div className="p-3 bg-white border-b border-slate-200 text-slate-600 font-bold text-xs flex justify-between items-center">
-            <span>{t('صندوق المحادثات ({n})', { n: filteredMessages.length })}</span>
+            <span>{t('المحادثات ({n})', { n: filteredConversations.length })}</span>
             <span className="text-xs text-slate-400">{t('مرتبة حسب الأحدث')}</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto max-h-[500px] divide-y divide-slate-200">
-            {filteredMessages.length === 0 ? (
+          <div className="flex-1 overflow-y-auto max-h-[560px] divide-y divide-slate-200">
+            {filteredConversations.length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-xs">
                 {t('لا توجد رسائل في هذا التبويب.')}
               </div>
             ) : (
-              filteredMessages.map((msg) => {
-                const isSelected = selectedMessage?.id === msg.id;
-                const isUnread = !msg.isRead && isIncoming(msg);
-                const isAdmin = msg.senderType === 'admin';
-                const sentByMe = isSentByMe(msg);
-
+              filteredConversations.map((c) => {
+                const isSelected = selected?.key === c.key;
+                const lastMine = isSentByMe(c.last);
                 return (
-                  <div
-                    key={msg.id}
-                    onClick={() => handleSelectMessage(msg)}
-                    className={`p-3.5 cursor-pointer transition text-xs space-y-1.5 ${
-                      isSelected
-                        ? 'bg-amber-50/90 border-s-4 border-amber-500'
-                        : isUnread
-                        ? 'bg-white font-semibold'
-                        : 'bg-slate-50 hover:bg-white text-slate-600'
+                  <button
+                    type="button"
+                    key={c.key}
+                    onClick={() => openConversation(c.key)}
+                    className={`w-full text-start p-3.5 flex items-center gap-3 transition cursor-pointer ${
+                      isSelected ? 'bg-amber-50 border-s-4 border-amber-500' : c.unread ? 'bg-white' : 'hover:bg-white'
                     }`}
                   >
-                    <div className="flex justify-between items-start gap-1">
-                      <div className="flex items-center gap-1.5">
-                        {isAdmin ? (
-                          <span className="bg-emerald-900 text-amber-300 text-xs px-2 py-0.5 rounded font-black flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3 text-amber-400" />
-                            {t('إدارة منصة أئمة')}
-                          </span>
-                        ) : sentByMe ? (
-                          <span className="bg-blue-100 text-blue-900 text-xs px-2 py-0.5 rounded font-bold">
-                            {t('صادرة منك ←')} {msg.receiverName}
-                          </span>
-                        ) : (
-                          <span className="bg-slate-200 text-slate-800 text-xs px-2 py-0.5 rounded font-bold">
-                            {/* The account type is checked by the security rules; the name is free text. */}
-                            {t('من:')} {msg.senderName} ({msg.senderType === 'mosque' ? t('مسجد') : t('إمام')})
-                          </span>
-                        )}
-                        {isUnread && (
-                          <span className="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
-                        )}
-                      </div>
-                      <span className="text-xs text-slate-400 shrink-0">
-                        {formatDate(msg.sentAt)}
+                    <span className={`w-11 h-11 rounded-full shrink-0 flex items-center justify-center font-black text-base ${
+                      c.type === 'admin' ? 'bg-emerald-900 text-amber-300' : c.type === 'mosque' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'
+                    }`} aria-hidden>
+                      {c.type === 'admin' ? <ShieldCheck className="w-5 h-5" /> : (c.name || '؟').trim().charAt(0)}
+                    </span>
+                    <span className="flex-1 min-w-0 space-y-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span dir="auto" className={`truncate text-sm ${c.unread ? 'font-black text-slate-900' : 'font-bold text-slate-800'}`}>
+                          {c.name}
+                        </span>
+                        <span className={`text-[11px] shrink-0 ${c.unread ? 'text-emerald-700 font-black' : 'text-slate-400'}`}>
+                          {chatTime(c.last.sentAt)}
+                        </span>
                       </span>
-                    </div>
-
-                    <h5 dir="auto" className={`font-bold text-slate-900 line-clamp-1 ${isUnread ? 'font-black' : ''}`}>
-                      {msg.subject}
-                    </h5>
-
-                    <p dir="auto" className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                      {msg.content}
-                    </p>
-                  </div>
+                      <span className="flex items-center justify-between gap-2">
+                        <span dir="auto" className="truncate text-xs text-slate-500 flex items-center gap-1">
+                          {lastMine && (c.last.isRead
+                            ? <CheckCheck className="w-3.5 h-3.5 text-sky-600 shrink-0" aria-label={t('قُرئت')} />
+                            : <Check className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-label={t('أُرسلت')} />)}
+                          <span className="truncate">{c.last.content}</span>
+                        </span>
+                        {c.unread > 0 && (
+                          <span className="bg-emerald-600 text-white text-[11px] font-black min-w-5 h-5 px-1.5 rounded-full flex items-center justify-center shrink-0">
+                            {c.unread}
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[11px] text-slate-400">{typeLabel(c.type)}</span>
+                    </span>
+                  </button>
                 );
               })
             )}
           </div>
         </div>
 
-        {/* Right / Message Detail Column */}
-        <div className="lg:col-span-7 border border-slate-200 rounded-2xl p-5 md:p-6 flex flex-col justify-between bg-white space-y-5">
-          {selectedMessage ? (
-            <div className="space-y-5 flex-1 flex flex-col justify-between">
-              
-              {/* Message Header */}
-              <div className="space-y-3 pb-4 border-b border-slate-100">
-                <div className="flex flex-wrap justify-between items-start gap-2">
-                  <div className="space-y-1">
-                    <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-black ${
-                      selectedMessage.senderType === 'admin'
-                        ? 'bg-emerald-900 text-amber-300'
-                        : selectedMessage.category === 'interview'
-                        ? 'bg-purple-100 text-purple-900 border border-purple-200'
-                        : 'bg-amber-100 text-amber-900'
-                    }`}>
-                      {selectedMessage.senderType === 'admin'
-                        ? t('🛡️ رسالة رسمية من إدارة منصة أئمة')
-                        : selectedMessage.category === 'interview'
-                        ? t('🗓️ دعوة لمقابلة رسمية')
-                        : t('💬 استفسار ومراسلة مباشرة')}
-                    </span>
-                    <h4 dir="auto" className="text-base font-black text-slate-900 font-amiri pt-1">
-                      {selectedMessage.subject}
-                    </h4>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => onDeleteMessage(selectedMessage.id)}
-                      title={t('حذف الرسالة')}
-                      className="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-600">
-                  <p>
-                    <strong>{t('المرسل:')}</strong> {selectedMessage.senderName} ({selectedMessage.senderType === 'admin' ? t('الإدارة') : selectedMessage.senderType === 'imam' ? t('إمام') : t('مسجد')})
-                    {' ← '}
-                    <strong>{t('إلى:')}</strong> {selectedMessage.receiverName}
-                  </p>
-                  <p>
-                    <strong>{t('التاريخ:')}</strong> {formatDate(selectedMessage.sentAt, true)}
+        {/* Open conversation */}
+        <div className={`lg:col-span-7 border border-slate-200 rounded-2xl overflow-hidden flex-col bg-white ${showChatOnMobile ? 'flex' : 'hidden lg:flex'}`}>
+          {selected ? (
+            <>
+              {/* Who I am talking to */}
+              <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-slate-50">
+                <button type="button" onClick={() => setShowChatOnMobile(false)} className="lg:hidden p-1.5 -ms-1 rounded-lg hover:bg-slate-200 cursor-pointer" aria-label={t('رجوع إلى المحادثات')}>
+                  <ArrowRight className="w-5 h-5 rtl:rotate-0 ltr:rotate-180" />
+                </button>
+                <span className={`w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-black ${
+                  selected.type === 'admin' ? 'bg-emerald-900 text-amber-300' : selected.type === 'mosque' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'
+                }`} aria-hidden>
+                  {selected.type === 'admin' ? <ShieldCheck className="w-5 h-5" /> : (selected.name || '؟').trim().charAt(0)}
+                </span>
+                <div className="min-w-0">
+                  <h4 dir="auto" className="font-black text-slate-900 truncate">{selected.name}</h4>
+                  <p className="text-[11px] text-slate-500">
+                    {typeLabel(selected.type)} · {t('{n} رسالة', { n: selected.messages.length })}
                   </p>
                 </div>
               </div>
 
-              {/* Message Body */}
-              <div dir="auto" className="flex-1 py-2 text-slate-800 text-xs sm:text-sm leading-relaxed space-y-3 whitespace-pre-line">
-                {selectedMessage.content}
+              {/* Messages */}
+              <div className="flex-1 overflow-y-auto max-h-[480px] min-h-[300px] px-3 sm:px-5 py-4 space-y-3 bg-[#f4f1ea]">
+                {selected.messages.map((m) => {
+                  const mine = isSentByMe(m);
+                  const showSubject = !m.subject.startsWith('رد: ');
+                  return (
+                    <div key={m.id} className={`group flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`relative max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 shadow-sm text-sm leading-relaxed ${
+                        mine ? 'bg-emerald-700 text-white rounded-ee-md' : 'bg-white text-slate-800 border border-slate-200 rounded-es-md'
+                      }`}>
+                        {m.category === 'interview' && (
+                          <span className={`inline-flex items-center gap-1 text-[11px] font-black mb-1 ${mine ? 'text-amber-200' : 'text-purple-700'}`}>
+                            <Calendar className="w-3 h-3" /> {t('دعوة لمقابلة')}
+                          </span>
+                        )}
+                        {showSubject && (
+                          <p dir="auto" className={`font-black text-[13px] mb-0.5 ${mine ? 'text-amber-200' : 'text-emerald-900'}`}>{m.subject}</p>
+                        )}
+                        <p dir="auto" className="whitespace-pre-line break-words">{m.content}</p>
+                        <div className={`mt-1.5 flex items-center justify-end gap-2 text-[11px] ${mine ? 'text-white/75' : 'text-slate-400'}`}>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteMessage(m.id)}
+                            title={t('حذف الرسالة')}
+                            aria-label={t('حذف الرسالة')}
+                            className={`opacity-60 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer ${mine ? 'hover:text-white' : 'hover:text-red-600'}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                          <span>{chatTime(m.sentAt)}</span>
+                          {mine && <ReadReceipt msg={m} light />}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={chatEndRef} />
               </div>
 
-              {/* Quick Reply Form */}
-              <div className="pt-4 border-t border-slate-100 space-y-3">
-                <h5 className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                  <Reply className="w-3.5 h-3.5 text-amber-600" />
-                  <span>{t('الرد السريع على هذه المراسلة:')}</span>
-                </h5>
-                <form onSubmit={handleSendReply} className="space-y-2">
-                  <textarea
-                    rows={3}
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    placeholder={t('اكتب ردك هنا...')}
-                    className="w-full border border-slate-300 rounded-xl p-3 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 leading-relaxed"
-                  ></textarea>
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={!replyText.trim() || sending}
-                      className={`font-black px-5 py-2 rounded-xl text-xs shadow transition flex items-center gap-1.5 cursor-pointer ${
-                        replyText.trim()
-                          ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                          : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                      <span>{t('إرسال الرد')}</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-            </div>
+              {/* Reply to this person only */}
+              <form onSubmit={handleSendReply} className="border-t border-slate-200 bg-white p-3 flex items-end gap-2">
+                <textarea
+                  rows={2}
+                  maxLength={5000}
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleSendReply(e as unknown as React.FormEvent);
+                  }}
+                  placeholder={t('اكتب ردك إلى {name}...', { name: selected.name })}
+                  aria-label={t('الرد')}
+                  className="flex-1 border border-slate-300 rounded-2xl px-4 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600 leading-relaxed resize-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!replyText.trim() || sending}
+                  aria-label={t('إرسال الرد')}
+                  className="w-11 h-11 rounded-full bg-emerald-700 hover:bg-emerald-600 text-white flex items-center justify-center shadow shrink-0 transition cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+                >
+                  {sending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5 rtl:-scale-x-100" />}
+                </button>
+              </form>
+            </>
           ) : (
-            <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-              {t('حدد رسالة من القائمة لعرض تفاصيلها.')}
+            <div className="flex-1 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs p-10">
+              <MessageCircle className="w-10 h-10" />
+              {t('اختر محادثة من القائمة.')}
             </div>
           )}
         </div>
