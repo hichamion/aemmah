@@ -4,6 +4,8 @@ import { UserRole } from '../types';
 import { HERO_PHOTOS } from '../config';
 import { firstNameOf } from '../utils/helpers';
 import { prefersStill, useSettings } from '../lib/settings';
+import { recentNews } from '../data/news';
+import { openNews } from './NewsPage';
 import { AnnouncementTarget, useAnnouncements } from '../lib/announcements';
 import { ArrowLeft, AudioLines, ChevronLeft, ChevronRight, FileSignature, HandHeart, LogIn, Mail, Mic, PieChart, Plus, HelpCircle, ShieldCheck, Sparkles, UserRound, Users, UsersRound, Info, MessageSquareQuote } from 'lucide-react';
 import { isRtl, t } from '../i18n';
@@ -171,9 +173,20 @@ export const HeroSection: React.FC<HeroSectionProps> = (props) => {
       onClick: x.target === 'url' ? () => window.open(x.url, '_blank', 'noopener') : go[x.target] ?? (() => {}),
       image: x.image || undefined,
     }));
+  // Recent «أخبار الأئمة»: always shown (also when the admin hid the built-in slides); a click opens the article.
+  const newsSlides: Slide[] = recentNews().map((n) => ({
+    key: `news-${n.id}`,
+    chip: `📰 ${t('خبر')} · ${n.chip}`,
+    title: n.title,
+    text: n.summary,
+    cta: t('اقرأ الخبر'),
+    onClick: () => openNews(n.id),
+    image: asset(n.image),
+    wholeClick: true,
+  }));
   // The call to Friday preachers is for imams and visitors, not for mosque accounts.
   const ownSlides = slides.filter((x) => !(x.key === 'khateeb' && currentRole === 'mosque'));
-  const allSlides = adminSlides.length && !showDefaults ? adminSlides : [...adminSlides, ...ownSlides];
+  const allSlides = [...adminSlides, ...newsSlides, ...(adminSlides.length && !showDefaults ? [] : ownSlides)];
 
   const services: Service[] = [
     { key: 'khutab', label: t('خطب ودروس'), icon: <Mic />, onClick: onOpenCommunity },
@@ -327,6 +340,8 @@ type Slide = {
   icon?: React.ReactNode;
   /** Put the text on the LEFT (for photos whose subject is on the right). */
   textLeft?: boolean;
+  /** A click anywhere on the slide runs onClick (news items open their article). */
+  wholeClick?: boolean;
 };
 
 /** Cross-fading banner: auto-advances, pauses on hover / focus, swipe on touch, dots and arrows. */
@@ -375,7 +390,8 @@ const PromoCarousel: React.FC<{ slides: Slide[] }> = ({ slides }) => {
               aria-roledescription="slide"
               aria-label={t('{a} من {b}', { a: k + 1, b: n })}
               aria-hidden={!on}
-              className={`absolute inset-0 transition-opacity duration-700 ${on ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none'}`}
+              onClick={s.wholeClick && on ? s.onClick : undefined}
+              className={`absolute inset-0 transition-opacity duration-700 ${on ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none'} ${s.wholeClick ? 'cursor-pointer' : ''}`}
             >
               {s.image ? (
                 <img src={s.image} alt="" className={`absolute inset-0 w-full h-full object-cover ${on ? 'kenburns' : ''}`} />

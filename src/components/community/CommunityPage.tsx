@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { NewsStrip } from '../NewsPage';
 import { BarChart3, Bell, BookMarked, FilePenLine, Image as ImageIcon, Loader2, MessageCircle, MessagesSquare, Mic, Pin, Plus, Settings2, Users } from 'lucide-react';
 import { CommunityPost, PostComment, PostType } from '../../types/community';
 import { ImamProfile } from '../../types';
@@ -102,6 +103,7 @@ export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, 
           <p className="text-sm text-slate-500">{t('الملتقى متاح لحسابات الأئمة فقط.')}</p>
         )}
         </div>
+        <NewsStrip />
       </section>
     );
   }
@@ -308,6 +310,8 @@ export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, 
               </>
             ) : (
               <>
+                <NewsStrip />
+
                 {/* «What's on your mind?» box */}
                 {canPost ? (
                   <div className={`${CARD} px-4 pt-3 pb-1`}>
