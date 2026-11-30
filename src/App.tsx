@@ -71,6 +71,8 @@ import { ContactPage } from './components/ContactPage';
 import { AboutPage } from './components/AboutPage';
 import { TestimonialsHome, TestimonialsPage } from './components/Testimonials';
 import { SupportPage } from './components/SupportPage';
+import { NewsPage } from './components/NewsPage';
+import { newsById } from './data/news';
 import { t } from './i18n';
 
 // Loaded on demand: the statistics page pulls in the charts library, and the admin panel is for admins only.
@@ -78,7 +80,7 @@ const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ def
 const AdminPanel = lazy(() => import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })));
 const CommunityPage = lazy(() => import('./components/community/CommunityPage').then((m) => ({ default: m.CommunityPage })));
 
-export type View = 'home' | 'dashboard' | 'imam' | 'mosque' | 'admin' | 'privacy' | 'terms' | 'contact' | 'support' | 'community' | 'about' | 'testimonials';
+export type View = 'home' | 'dashboard' | 'imam' | 'mosque' | 'admin' | 'privacy' | 'terms' | 'contact' | 'support' | 'community' | 'about' | 'testimonials' | 'news';
 type ImamTab = 'manage' | 'mosque_ads' | 'applications' | 'inbox';
 type MosqueTab = 'browse' | 'manage_mosques' | 'applications' | 'inbox';
 
@@ -97,6 +99,7 @@ const VIEW_TO_HASH: Record<View, string> = {
   community: '#/community',
   about: '#/about',
   testimonials: '#/testimonials',
+  news: '#/news',
 };
 
 const VIEW_TITLES: Record<View, string> = {
@@ -112,10 +115,13 @@ const VIEW_TITLES: Record<View, string> = {
   community: 'ملتقى الأئمة | منصة أئمة',
   about: 'من نحن | منصة أئمة',
   testimonials: 'ماذا قالوا عن منصة أئمة | منصة أئمة',
+  news: 'أخبار الأئمة | منصة أئمة',
 };
 
-function parseHash(hash: string): { view: View; imamId?: string; mosqueId?: string } {
+function parseHash(hash: string): { view: View; imamId?: string; mosqueId?: string; newsId?: string } {
   const h = hash || '#/';
+  const newsMatch = h.match(/^#\/news(?:\/([\w-]+))?$/);
+  if (newsMatch) return { view: 'news', newsId: newsMatch[1] };
   const imamMatch = h.match(/^#\/imams\/([\w-]+)$/);
   if (imamMatch) return { view: 'mosque', imamId: imamMatch[1] };
   // The community page handles its own sub-pages (#/community/post/<id>, /library…).
@@ -143,6 +149,7 @@ export default function App() {
   const [currentView, setCurrentViewState] = useState<View>(initial.view);
   const [pendingImamLink, setPendingImamLink] = useState<string | undefined>(initial.imamId);
   const [pendingMosqueLink, setPendingMosqueLink] = useState<string | undefined>(initial.mosqueId);
+  const [newsId, setNewsId] = useState<string | undefined>(initial.newsId);
   // `seq` changes on every request, so asking again for the same tab (e.g. the inbox button)
   // still switches the portal back to it after the user moved to another tab.
   const [imamPortalTab, setImamPortalTabState] = useState<{ tab: ImamTab; seq: number }>({ tab: 'mosque_ads', seq: 0 });
@@ -168,6 +175,8 @@ export default function App() {
     const onHash = () => {
       const parsed = parseHash(window.location.hash);
       setCurrentViewState(parsed.view);
+      setNewsId(parsed.newsId);
+      if (parsed.view === 'news') requestAnimationFrame(() => scrollToTop(false));
       if (parsed.imamId) setPendingImamLink(parsed.imamId);
       if (parsed.mosqueId) setPendingMosqueLink(parsed.mosqueId);
     };
@@ -176,8 +185,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = t(VIEW_TITLES[currentView]);
-  }, [currentView]);
+    const article = currentView === 'news' && newsId ? newsById(newsId) : undefined;
+    document.title = article ? `${article.title} | ${t('منصة أئمة')}` : t(VIEW_TITLES[currentView]);
+  }, [currentView, newsId]);
 
   // Anonymous visit counter (see src/lib/visits.ts) — once per opening of the site.
   useEffect(() => {
@@ -873,7 +883,7 @@ export default function App() {
             </div>
           }
         >
-        {data.loading && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials'].includes(currentView) ? (
+        {data.loading && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials', 'news'].includes(currentView) ? (
           <div className="flex-1 flex items-center justify-center py-24 text-slate-500 text-sm gap-2">
             <Loader2 className="w-5 h-5 animate-spin" />
             <span>{t('جاري تحميل البيانات…')}</span>
@@ -904,6 +914,8 @@ export default function App() {
               />
             )}
             {currentView === 'home' && <TestimonialsHome onOpenTestimonials={() => setCurrentView('testimonials')} />}
+
+            {currentView === 'news' && <NewsPage newsId={newsId} onBack={() => setCurrentView('home')} />}
 
             {currentView === 'about' && (
               <AboutPage

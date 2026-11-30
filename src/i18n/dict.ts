@@ -7695,5 +7695,53 @@ export const DICT: Record<string, Entry> = {
   "fr": "Pas encore de données.",
   "de": "Noch keine Daten.",
   "tr": "Henüz veri yok."
+ },
+ "كل الأخبار": {
+  "en": "All news",
+  "fr": "Toutes les actualités",
+  "de": "Alle Nachrichten",
+  "tr": "Tüm haberler"
+ },
+ "المصدر:": {
+  "en": "Source:",
+  "fr": "Source :",
+  "de": "Quelle:",
+  "tr": "Kaynak:"
+ },
+ "أخبار الأئمة": {
+  "en": "Imams' news",
+  "fr": "Actualités des imams",
+  "de": "Imam-Nachrichten",
+  "tr": "İmam haberleri"
+ },
+ "أخبار مختصرة عن الأئمة والمساجد، مع ذكر المصدر.": {
+  "en": "Short news about imams and mosques, with the source.",
+  "fr": "Brèves sur les imams et les mosquées, avec la source.",
+  "de": "Kurznachrichten über Imame und Moscheen, mit Quelle.",
+  "tr": "İmamlar ve camiler hakkında kısa haberler, kaynağıyla."
+ },
+ "أخبار أخرى": {
+  "en": "More news",
+  "fr": "Autres actualités",
+  "de": "Weitere Nachrichten",
+  "tr": "Diğer haberler"
+ },
+ "خبر": {
+  "en": "News",
+  "fr": "Actualité",
+  "de": "Nachricht",
+  "tr": "Haber"
+ },
+ "اقرأ الخبر": {
+  "en": "Read the news",
+  "fr": "Lire l'article",
+  "de": "Weiterlesen",
+  "tr": "Haberi oku"
+ },
+ "أخبار الأئمة | منصة أئمة": {
+  "en": "Imams' news | Aemmah",
+  "fr": "Actualités des imams | Aemmah",
+  "de": "Imam-Nachrichten | Aemmah",
+  "tr": "İmam haberleri | Aemmah"
  }
 };
