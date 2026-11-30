@@ -10,7 +10,61 @@ import { WhatsAppPanel } from './WhatsAppPanel';
 import { TestimonialsAdmin } from './TestimonialsAdmin';
 import { useTestimonials } from '../lib/testimonials';
 import { ProfileStat, useProfileStats } from '../lib/profileStats';
-import { CheckCircle2, XCircle, Edit3, Trash2, Eye, Flag, Mic, Clock, Mail, Plus, MessageSquare, BarChart3, Headphones, Megaphone, MessageCircle, Quote } from 'lucide-react';
+import { CheckCircle2, XCircle, Edit3, Trash2, Eye, Flag, Mic, Clock, Mail, Plus, MessageSquare, BarChart3, Headphones, Megaphone, MessageCircle, Quote, Pause, Play } from 'lucide-react';
+
+type ActionTone = 'emerald' | 'sky' | 'amber' | 'slate' | 'red';
+interface AdminAction {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  tone: ActionTone;
+}
+
+const ACTION_TONES: Record<ActionTone, string> = {
+  emerald: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100',
+  sky: 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100',
+  amber: 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100',
+  slate: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100',
+  red: 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100',
+};
+
+const PRIMARY_TONES: Partial<Record<ActionTone, string>> = {
+  emerald: 'bg-emerald-600 hover:bg-emerald-500',
+  sky: 'bg-sky-600 hover:bg-sky-500',
+};
+
+/**
+ * The buttons under each card in the admin panel: the main decision (approve / publish) as one wide
+ * button, then the other actions as equal tiles (icon above a short label) in a single tidy row.
+ */
+const AdminActions: React.FC<{ primary?: AdminAction; actions: AdminAction[] }> = ({ primary, actions }) => (
+  <div className="pt-3 border-t border-slate-200/80 space-y-2">
+    {primary && (
+      <button
+        type="button"
+        onClick={primary.onClick}
+        className={`w-full h-10 rounded-xl text-white text-sm font-black shadow-sm flex items-center justify-center gap-2 transition cursor-pointer ${PRIMARY_TONES[primary.tone] || PRIMARY_TONES.emerald}`}
+      >
+        {primary.icon}
+        <span>{primary.label}</span>
+      </button>
+    )}
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${actions.length}, minmax(0, 1fr))` }}>
+      {actions.map((a) => (
+        <button
+          key={a.label}
+          type="button"
+          onClick={a.onClick}
+          title={a.label}
+          className={`h-14 rounded-xl border flex flex-col items-center justify-center gap-1 text-[11px] font-bold leading-none transition cursor-pointer ${ACTION_TONES[a.tone]}`}
+        >
+          {a.icon}
+          <span className="truncate max-w-full px-1">{a.label}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 interface AdminPanelProps {
   imams: ImamProfile[];
@@ -350,49 +404,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-emerald-200/70">
-                          <button
-                            onClick={() => onViewImamFull(imam)}
-                            className="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>معاينة</span>
-                          </button>
-                          <button
-                            onClick={() => messageTo('imam', imam.id)}
-                            className="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>مراسلة</span>
-                          </button>
-                          <button
-                            onClick={() => onEditImam(imam)}
-                            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>تعديل</span>
-                          </button>
-                          <button
-                            onClick={() => onSetImamApproval(imam.id, 'approved')}
-                            className="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-1.5 rounded-xl text-xs shadow flex items-center gap-1 cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>موافقة واعتماد النشر</span>
-                          </button>
-                          <button
-                            onClick={() => onSetImamApproval(imam.id, 'rejected')}
-                            className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>رفض</span>
-                          </button>
-                          <button
-                            onClick={() => onDeleteImam(imam)}
-                            className="bg-red-100 hover:bg-red-200 text-red-700 font-bold px-2.5 py-1.5 rounded-xl text-xs cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                        <AdminActions
+                          primary={{ label: 'موافقة واعتماد النشر', icon: <CheckCircle2 className="w-4 h-4" />, onClick: () => onSetImamApproval(imam.id, 'approved'), tone: 'emerald' }}
+                          actions={[
+                            { label: 'معاينة', icon: <Eye className="w-4 h-4" />, onClick: () => onViewImamFull(imam), tone: 'slate' },
+                            { label: 'مراسلة', icon: <Mail className="w-4 h-4" />, onClick: () => messageTo('imam', imam.id), tone: 'sky' },
+                            { label: 'تعديل', icon: <Edit3 className="w-4 h-4" />, onClick: () => onEditImam(imam), tone: 'amber' },
+                            { label: 'رفض', icon: <XCircle className="w-4 h-4" />, onClick: () => onSetImamApproval(imam.id, 'rejected'), tone: 'slate' },
+                            { label: 'حذف', icon: <Trash2 className="w-4 h-4" />, onClick: () => onDeleteImam(imam), tone: 'red' },
+                          ]}
+                        />
                       </div>
                     ))}
                   </div>
@@ -432,42 +453,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <p className="text-slate-600 text-xs pt-1">{m.details}</p>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-sky-200/70">
-                          <button
-                            onClick={() => messageTo('mosque', m.id)}
-                            className="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>مراسلة</span>
-                          </button>
-                          <button
-                            onClick={() => onEditMosque(m)}
-                            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>تعديل</span>
-                          </button>
-                          <button
-                            onClick={() => onSetMosqueApproval(m, 'approved')}
-                            className="bg-sky-600 hover:bg-sky-500 text-white font-black px-4 py-1.5 rounded-xl text-xs shadow flex items-center gap-1 cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>موافقة واعتماد النشر</span>
-                          </button>
-                          <button
-                            onClick={() => onSetMosqueApproval(m, 'rejected')}
-                            className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>رفض</span>
-                          </button>
-                          <button
-                            onClick={() => onDeleteMosque(m)}
-                            className="bg-red-100 hover:bg-red-200 text-red-700 font-bold px-2.5 py-1.5 rounded-xl text-xs cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                        <AdminActions
+                          primary={{ label: 'موافقة واعتماد النشر', icon: <CheckCircle2 className="w-4 h-4" />, onClick: () => onSetMosqueApproval(m, 'approved'), tone: 'sky' }}
+                          actions={[
+                            { label: 'مراسلة', icon: <Mail className="w-4 h-4" />, onClick: () => messageTo('mosque', m.id), tone: 'sky' },
+                            { label: 'تعديل', icon: <Edit3 className="w-4 h-4" />, onClick: () => onEditMosque(m), tone: 'amber' },
+                            { label: 'رفض', icon: <XCircle className="w-4 h-4" />, onClick: () => onSetMosqueApproval(m, 'rejected'), tone: 'slate' },
+                            { label: 'حذف', icon: <Trash2 className="w-4 h-4" />, onClick: () => onDeleteMosque(m), tone: 'red' },
+                          ]}
+                        />
                       </div>
                     ))}
                   </div>
@@ -557,56 +551,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200">
-                  {imam.approvalStatus !== 'approved' && (
-                    <button
-                      onClick={() => onSetImamApproval(imam.id, 'approved')}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                    >
-                      ✅ موافقة واعتماد
-                    </button>
-                  )}
-                  {imam.availabilityState === 'paused' ? (
-                    <button
-                      onClick={() => onSetImamAvailability(imam.id, 'available_now')}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                    >
-                      ▶️ تفعيل ونشر الملف
-                    </button>
-                  ) : imam.approvalStatus === 'approved' && (
-                    <button
-                      onClick={() => onSetImamAvailability(imam.id, 'paused')}
-                      className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                    >
-                      ⏸️ إيقاف النشر
-                    </button>
-                  )}
-                  <button
-                    onClick={() => onViewImamFull(imam)}
-                    className="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                  >
-                    عرض الملف
-                  </button>
-                  <button
-                            onClick={() => messageTo('imam', imam.id)}
-                            className="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>مراسلة</span>
-                          </button>
-                          <button
-                    onClick={() => onEditImam(imam)}
-                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                  >
-                    ✏️ تعديل البيانات
-                  </button>
-                  <button
-                    onClick={() => onDeleteImam(imam)}
-                    className="bg-red-100 hover:bg-red-200 text-red-700 font-bold px-2.5 py-1.5 rounded-xl text-xs cursor-pointer"
-                  >
-                    حذف
-                  </button>
-                </div>
+                <AdminActions
+                  primary={
+                    imam.approvalStatus !== 'approved'
+                      ? { label: 'موافقة واعتماد', icon: <CheckCircle2 className="w-4 h-4" />, onClick: () => onSetImamApproval(imam.id, 'approved'), tone: 'emerald' }
+                      : imam.availabilityState === 'paused'
+                      ? { label: 'تفعيل ونشر الملف', icon: <Play className="w-4 h-4" />, onClick: () => onSetImamAvailability(imam.id, 'available_now'), tone: 'emerald' }
+                      : undefined
+                  }
+                  actions={[
+                    { label: 'عرض الملف', icon: <Eye className="w-4 h-4" />, onClick: () => onViewImamFull(imam), tone: 'slate' },
+                    { label: 'مراسلة', icon: <Mail className="w-4 h-4" />, onClick: () => messageTo('imam', imam.id), tone: 'sky' },
+                    { label: 'تعديل', icon: <Edit3 className="w-4 h-4" />, onClick: () => onEditImam(imam), tone: 'amber' },
+                    ...(imam.approvalStatus !== 'approved' && imam.availabilityState === 'paused'
+                      ? [{ label: 'تفعيل', icon: <Play className="w-4 h-4" />, onClick: () => onSetImamAvailability(imam.id, 'available_now'), tone: 'emerald' as const }]
+                      : imam.approvalStatus === 'approved' && imam.availabilityState !== 'paused'
+                      ? [{ label: 'إيقاف النشر', icon: <Pause className="w-4 h-4" />, onClick: () => onSetImamAvailability(imam.id, 'paused'), tone: 'slate' as const }]
+                      : []),
+                    { label: 'حذف', icon: <Trash2 className="w-4 h-4" />, onClick: () => onDeleteImam(imam), tone: 'red' },
+                  ]}
+                />
               </div>
             ))}
           </div>
@@ -664,41 +628,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <ContactBlock kind="mosque" id={m.id} canView variant="inline" lockedText="—" />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200">
-                  {m.approvalStatus !== 'approved' && (
-                    <button
-                      onClick={() => onSetMosqueApproval(m, 'approved')}
-                      className="bg-sky-600 hover:bg-sky-500 text-white font-black px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                    >
-                      ✅ موافقة واعتماد
-                    </button>
-                  )}
-                  <button
-                            onClick={() => messageTo('mosque', m.id)}
-                            className="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>مراسلة</span>
-                          </button>
-                          <button
-                    onClick={() => onEditMosque(m)}
-                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                  >
-                    ✏️ تعديل المسجد
-                  </button>
-                  <button
-                    onClick={() => onToggleMosqueActive(m)}
-                    className="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
-                  >
-                    {m.activeState === 'closed' ? 'تفعيل' : 'إيقاف'}
-                  </button>
-                  <button
-                    onClick={() => onDeleteMosque(m)}
-                    className="bg-red-100 hover:bg-red-200 text-red-700 font-bold px-2.5 py-1.5 rounded-xl text-xs cursor-pointer"
-                  >
-                    حذف
-                  </button>
-                </div>
+                <AdminActions
+                  primary={
+                    m.approvalStatus !== 'approved'
+                      ? { label: 'موافقة واعتماد', icon: <CheckCircle2 className="w-4 h-4" />, onClick: () => onSetMosqueApproval(m, 'approved'), tone: 'sky' }
+                      : undefined
+                  }
+                  actions={[
+                    { label: 'مراسلة', icon: <Mail className="w-4 h-4" />, onClick: () => messageTo('mosque', m.id), tone: 'sky' },
+                    { label: 'تعديل', icon: <Edit3 className="w-4 h-4" />, onClick: () => onEditMosque(m), tone: 'amber' },
+                    m.activeState === 'closed'
+                      ? { label: 'تفعيل', icon: <Play className="w-4 h-4" />, onClick: () => onToggleMosqueActive(m), tone: 'emerald' }
+                      : { label: 'إيقاف', icon: <Pause className="w-4 h-4" />, onClick: () => onToggleMosqueActive(m), tone: 'slate' },
+                    { label: 'حذف', icon: <Trash2 className="w-4 h-4" />, onClick: () => onDeleteMosque(m), tone: 'red' },
+                  ]}
+                />
               </div>
             ))}
           </div>

@@ -331,10 +331,12 @@ service cloud.firestore {
         && incoming().category in ['interview', 'application', 'admin_alert', 'direct_inquiry']
         && ((incoming().senderType == 'admin' && isAdmin())
             || (incoming().senderType != 'admin' && hasProfile() && incoming().senderType == myProfile().role));
-      // Only the receiver can mark a message as read.
+      // Only the receiver can mark a message as read (and record when, shown to the sender as «قُرئت»).
       allow update: if signedIn()
         && (resource.data.receiverUid == me() || (resource.data.receiverUid == 'admin' && isAdmin()))
-        && changedKeys().hasOnly(['isRead']);
+        && changedKeys().hasOnly(['isRead', 'readAt'])
+        && incoming().isRead == true
+        && (!('readAt' in incoming()) || str(incoming().readAt, 40));
       allow delete: if signedIn() && (me() in resource.data.participants
         || (isAdmin() && resource.data.receiverUid == 'admin'));
     }

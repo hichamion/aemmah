@@ -105,6 +105,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
     count: countryCounts[c],
   }));
 
+  // Where the imams come from (nationality as written in their profiles), most common first.
+  const nationalityCounts = new Map<string, number>();
+  imams.forEach((i) => {
+    const n = (i.nationality || '').trim().replace(/\s+/g, ' ') || t('غير محدد');
+    nationalityCounts.set(n, (nationalityCounts.get(n) || 0) + 1);
+  });
+  const nationalityData = Array.from(nationalityCounts.entries())
+    .map(([country, count]) => ({ country, count }))
+    .sort((x, y) => y.count - x.count || x.country.localeCompare(y.country, 'ar'));
+  const maxNationality = nationalityData[0]?.count || 1;
+
   // Visa & Language capabilities
   const visaReadyCount = imams.filter(i => i.hasVisa === 'yes').length;
   const germanReadyCount = imams.filter(i => i.germanLevel && i.germanLevel !== 'none').length;
@@ -403,6 +414,43 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
+      </div>
+
+      {/* Imams by country of origin */}
+      <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="font-black text-slate-900 text-sm sm:text-base font-amiri">
+              {t('🌍 الدول التي ينتمي إليها الأئمة')}
+            </h3>
+            <p className="text-xs text-slate-500">{t('حسب الجنسية المذكورة في ملفات الأئمة')}</p>
+          </div>
+          <span className="text-xs font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+            {t('{n} دولة', { n: nationalityData.filter((d) => d.country !== t('غير محدد')).length })}
+          </span>
+        </div>
+
+        {nationalityData.length === 0 ? (
+          <p className="text-xs text-slate-400 py-6 text-center">{t('لا توجد بيانات بعد.')}</p>
+        ) : (
+          <ol className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5">
+            {nationalityData.map((d, idx) => (
+              <li key={d.country} className="flex items-center gap-3 text-sm">
+                <span className="w-6 text-center text-xs font-black text-slate-400 tabular-nums">{idx + 1}</span>
+                <span dir="auto" className="w-28 sm:w-36 shrink-0 truncate font-bold text-slate-800" title={d.country}>{d.country}</span>
+                <span className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-gradient-to-l from-emerald-500 to-emerald-700"
+                    style={{ width: `${Math.max(6, (d.count / maxNationality) * 100)}%` }}
+                  />
+                </span>
+                <span className="w-16 text-end text-xs font-black text-slate-700 tabular-nums">
+                  {d.count} <span className="text-slate-400 font-bold">({Math.round((d.count / imams.length) * 100)}%)</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
 
     </div>
