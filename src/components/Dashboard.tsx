@@ -1,4 +1,5 @@
 import React from 'react';
+import { normalizeCountry } from '../utils/countries';
 import { MosqueIcon } from './MosqueIcon';
 import { ImamProfile, MosqueJob } from '../types';
 import { Users, TrendingUp, CheckCircle2, Sparkles, ArrowUpRight, FileCheck } from 'lucide-react';
@@ -108,7 +109,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   // Where the imams come from (nationality as written in their profiles), most common first.
   const nationalityCounts = new Map<string, number>();
   imams.forEach((i) => {
-    const n = (i.nationality || '').trim().replace(/\s+/g, ' ') || t('غير محدد');
+    const n = normalizeCountry(i.nationality) || t('غير محدد');
     nationalityCounts.set(n, (nationalityCounts.get(n) || 0) + 1);
   });
   const nationalityData = Array.from(nationalityCounts.entries())
