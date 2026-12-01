@@ -7743,5 +7743,119 @@ export const DICT: Record<string, Entry> = {
   "fr": "Actualités des imams | Aemmah",
   "de": "Imam-Nachrichten | Aemmah",
   "tr": "İmam haberleri | Aemmah"
+ },
+ "معاينة سيرتي وتحميلها صورة": {
+  "en": "Preview my CV and download it as an image",
+  "fr": "Voir mon CV et le télécharger en image",
+  "de": "Meinen Lebenslauf ansehen und als Bild laden",
+  "tr": "Özgeçmişimi gör ve görsel olarak indir"
+ },
+ "ملفك مكتمل، بارك الله فيك": {
+  "en": "Your profile is complete — may Allah bless you",
+  "fr": "Votre profil est complet, qu'Allah vous bénisse",
+  "de": "Ihr Profil ist vollständig – Allah segne Sie",
+  "tr": "Profiliniz tamam, Allah razı olsun"
+ },
+ "حمّل سيرتك الذاتية صورةً جميلة وانشرها على وسائل التواصل، فهذا يعرّف المساجد بك وبالمنصة.": {
+  "en": "Download your CV as a nice image and share it on social media: it introduces you and the platform to mosques.",
+  "fr": "Téléchargez votre CV en belle image et partagez-le sur les réseaux sociaux : il vous fait connaître, vous et la plateforme, auprès des mosquées.",
+  "de": "Laden Sie Ihren Lebenslauf als schönes Bild herunter und teilen Sie ihn in sozialen Netzwerken – so lernen Moscheen Sie und die Plattform kennen.",
+  "tr": "Özgeçmişinizi güzel bir görsel olarak indirip sosyal medyada paylaşın; bu sizi ve platformu camilere tanıtır."
+ },
+ "أكمل ملفك": {
+  "en": "Complete your profile",
+  "fr": "Complétez votre profil",
+  "de": "Profil vervollständigen",
+  "tr": "Profilinizi tamamlayın"
+ },
+ "أكمل ملفك ليصل إلى المساجد بأفضل صورة": {
+  "en": "Complete your profile so it reaches mosques at its best",
+  "fr": "Complétez votre profil pour toucher les mosquées au mieux",
+  "de": "Vervollständigen Sie Ihr Profil, damit es Moscheen bestmöglich erreicht",
+  "tr": "Profilinizi tamamlayın ki camilere en iyi şekilde ulaşsın"
+ },
+ "الملفات المكتملة تراها المساجد أولاً وتثق بها أكثر.": {
+  "en": "Mosques look at complete profiles first and trust them more.",
+  "fr": "Les mosquées regardent d'abord les profils complets et leur font davantage confiance.",
+  "de": "Moscheen schauen zuerst auf vollständige Profile und vertrauen ihnen mehr.",
+  "tr": "Camiler önce tamamlanmış profillere bakar ve onlara daha çok güvenir."
+ },
+ "أضف": {
+  "en": "Add",
+  "fr": "Ajouter",
+  "de": "Hinzufügen",
+  "tr": "Ekle"
+ },
+ "حين يكتمل عدد مهم من الأئمة سنطلق حملة إعلانية لتصل المنصة إلى أغلب المساجد بإذن الله. ويمكنك تحميل سيرتك صورةً جميلة ونشرها على وسائل التواصل.": {
+  "en": "Once enough imams have registered, we will launch an advertising campaign so the platform reaches most mosques, God willing. You can also download your CV as a nice image and share it on social media.",
+  "fr": "Lorsqu'un nombre important d'imams sera inscrit, nous lancerons une campagne publicitaire pour que la plateforme atteigne la plupart des mosquées, si Allah le veut. Vous pouvez aussi télécharger votre CV en belle image et le partager sur les réseaux sociaux.",
+  "de": "Sobald sich genug Imame angemeldet haben, starten wir eine Werbekampagne, damit die Plattform die meisten Moscheen erreicht, so Allah will. Sie können Ihren Lebenslauf auch als schönes Bild herunterladen und in sozialen Netzwerken teilen.",
+  "tr": "Yeterli sayıda imam kaydolduğunda, platformun camilerin çoğuna ulaşması için bir reklam kampanyası başlatacağız inşallah. Özgeçmişinizi güzel bir görsel olarak indirip sosyal medyada da paylaşabilirsiniz."
+ },
+ "صورة شخصية واضحة": {
+  "en": "A clear profile photo",
+  "fr": "Une photo de profil nette",
+  "de": "Ein klares Profilfoto",
+  "tr": "Net bir profil fotoğrafı"
+ },
+ "الملف بصورة حقيقية يلفت انتباه المساجد أكثر.": {
+  "en": "A profile with a real photo catches mosques' attention more.",
+  "fr": "Un profil avec une vraie photo attire davantage l'attention des mosquées.",
+  "de": "Ein Profil mit echtem Foto fällt Moscheen eher auf.",
+  "tr": "Gerçek fotoğraflı profil camilerin daha çok dikkatini çeker."
+ },
+ "عيّنة تلاوة أو خطبة": {
+  "en": "A recitation or sermon sample",
+  "fr": "Un extrait de récitation ou de sermon",
+  "de": "Eine Rezitations- oder Predigtprobe",
+  "tr": "Kıraat veya hutbe örneği"
+ },
+ "تسجيل قصير من هاتفك يكفي، وهو أول ما تسمعه المساجد.": {
+  "en": "A short recording from your phone is enough — it is the first thing mosques listen to.",
+  "fr": "Un court enregistrement depuis votre téléphone suffit : c'est la première chose qu'écoutent les mosquées.",
+  "de": "Eine kurze Aufnahme mit dem Handy genügt – das hören Moscheen als Erstes.",
+  "tr": "Telefonunuzdan kısa bir kayıt yeterli; camilerin ilk dinlediği şey budur."
+ },
+ "اذكر إجازاتك وشهاداتك وسنواتها.": {
+  "en": "List your ijazas and certificates with their years.",
+  "fr": "Indiquez vos ijazas et diplômes avec leurs années.",
+  "de": "Nennen Sie Ihre Idschazas und Zeugnisse mit Jahreszahlen.",
+  "tr": "İcazet ve belgelerinizi yıllarıyla yazın."
+ },
+ "الخبرات (الإمامة والخطابة والتحفيظ)": {
+  "en": "Experience (imamate, preaching, Quran teaching)",
+  "fr": "Expérience (imamat, prédication, enseignement du Coran)",
+  "de": "Erfahrung (Imamat, Predigt, Koranunterricht)",
+  "tr": "Tecrübe (imamlık, hatiplik, Kur'an öğretimi)"
+ },
+ "أين أممت أو خطبت أو درّست، ومتى.": {
+  "en": "Where and when you led prayers, preached or taught.",
+  "fr": "Où et quand vous avez dirigé la prière, prêché ou enseigné.",
+  "de": "Wo und wann Sie vorgebetet, gepredigt oder unterrichtet haben.",
+  "tr": "Nerede ve ne zaman imamlık, hatiplik veya öğretmenlik yaptınız."
+ },
+ "نبذة قصيرة في السيرة الذاتية": {
+  "en": "A short introduction in your CV",
+  "fr": "Une courte présentation dans votre CV",
+  "de": "Eine kurze Vorstellung im Lebenslauf",
+  "tr": "Özgeçmişte kısa bir tanıtım"
+ },
+ "بضعة أسطر تعرّف بك وبما تقدّمه.": {
+  "en": "A few lines about you and what you offer.",
+  "fr": "Quelques lignes sur vous et ce que vous proposez.",
+  "de": "Ein paar Zeilen über Sie und was Sie anbieten.",
+  "tr": "Sizi ve sunduklarınızı anlatan birkaç satır."
+ },
+ "اللغات ومستواك فيها": {
+  "en": "Languages and your level",
+  "fr": "Langues et votre niveau",
+  "de": "Sprachen und Ihr Niveau",
+  "tr": "Diller ve seviyeniz"
+ },
+ "لغة البلد مهمة كثيراً للمساجد في أوروبا.": {
+  "en": "The local language matters a lot to mosques in Europe.",
+  "fr": "La langue du pays compte beaucoup pour les mosquées en Europe.",
+  "de": "Die Landessprache ist für Moscheen in Europa sehr wichtig.",
+  "tr": "Ülkenin dili Avrupa'daki camiler için çok önemlidir."
  }
 };

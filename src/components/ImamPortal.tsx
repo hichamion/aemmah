@@ -8,6 +8,7 @@ import { InboxCenter, InboxProps } from './InboxCenter';
 import { ContactBlock } from './ContactBlock';
 import { MosqueMiniCard } from './MiniCards';
 import { RecitationManager } from './Recitation';
+import { ProfileChecklist } from './ProfileChecklist';
 import { useRecitationAudio } from '../lib/db';
 import { Edit3, Eye, Trash2, Plus, UserRound } from 'lucide-react';
 import { t } from '../i18n';
@@ -187,6 +188,15 @@ export const ImamPortal: React.FC<ImamPortalProps> = ({
       )}
 
       {activeTab === 'manage' && isImam && myImam && (
+        <ProfileChecklist
+          imam={myImam}
+          onEdit={onCreateOrEditMyProfile}
+          onRecitation={() => document.getElementById('my-recitation')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          onViewCv={() => onViewImamFull(myImam)}
+        />
+      )}
+
+      {activeTab === 'manage' && isImam && myImam && (
         <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 shadow-2xs space-y-6">
           <div className="flex flex-wrap justify-between items-center gap-4 pb-4 border-b border-slate-100">
             <div>
@@ -293,12 +303,14 @@ export const ImamPortal: React.FC<ImamPortalProps> = ({
       )}
 
       {activeTab === 'manage' && isImam && myImam && (
-        <RecitationManager
-          imam={myImam}
-          currentAudio={myRecitation}
-          onSaved={(m) => onToast(m)}
-          onError={(m) => onToast(m, 'error')}
-        />
+        <div id="my-recitation" className="scroll-mt-24">
+          <RecitationManager
+            imam={myImam}
+            currentAudio={myRecitation}
+            onSaved={(m) => onToast(m)}
+            onError={(m) => onToast(m, 'error')}
+          />
+        </div>
       )}
 
       {/* TAB: AVAILABLE MOSQUES */}

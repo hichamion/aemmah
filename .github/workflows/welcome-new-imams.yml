@@ -1,0 +1,67 @@
+name: Welcome new imams
+
+# Sends each newly registered imam (profile created on or after SINCE) one welcome message in his inbox on
+# the platform, with what makes a profile reach mosques (photo, recitation, certificates…).
+# Runs every 6 hours; can also be run by hand. Uses the same FIREBASE_TOKEN secret as the other jobs.
+
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list who would get the message'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: welcome-new-imams
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: applied-sunspot-701dl
+  DATABASE_ID: ai-studio-mihrab-c46bc70f-faae-41ff-93c4-7abfe9c33fc3
+  SINCE: '2026-12-01'
+
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get an access token
+        id: token
+        env:
+          FB_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FB_TOKEN" ]; then
+            echo "### ⚠️ FIREBASE_TOKEN is missing — no welcome message was sent" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Exchange the firebase-tools refresh token for an access token (public firebase-tools OAuth client).
+          ACCESS=$(curl -sS -X POST https://oauth2.googleapis.com/token \
+            -d client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com \
+            -d client_secret=j9iVZfS8kkCEFUPaAeJV0sAi \
+            -d grant_type=refresh_token \
+            --data-urlencode refresh_token="$FB_TOKEN" | jq -r .access_token)
+          [ -n "$ACCESS" ] && [ "$ACCESS" != null ] || { echo "Could not get an access token"; exit 1; }
+          echo "::add-mask::$ACCESS"
+          echo "access=$ACCESS" >> "$GITHUB_OUTPUT"
+
+      - name: Send welcome messages
+        if: steps.token.outputs.skip != '1'
+        env:
+          ACCESS_TOKEN: ${{ steps.token.outputs.access }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: node scripts/welcome-new-imams.mjs
