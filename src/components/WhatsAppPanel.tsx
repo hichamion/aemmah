@@ -27,6 +27,7 @@ const countryOptions: [string, string, string][] = (() => {
  */
 
 const TEMPLATES: { label: string; text: string }[] = [
+  { label: 'ترحيب بإمام جديد', text: 'السلام عليكم ورحمة الله وبركاته، الشيخ {الاسم} ✋\nأهلاً بكم في «منصة أئمة»، وجزاكم الله خيراً على تسجيلكم.\nليصل ملفكم إلى المساجد بأفضل صورة، نرجو التأكد من:\n• صورة شخصية واضحة\n• عيّنة تلاوة قصيرة أو مقطع من خطبة\n• الشواهد والإجازات والخبرات\n• حالة التفرغ محدّثة ونبذة في السيرة الذاتية\nويمكنكم تحميل سيرتكم الذاتية صورةً جميلة ونشرها على وسائل التواصل.\nوحين يكتمل عدد مهم من الأئمة سنطلق حملة إعلانية لتصل المنصة إلى أغلب المساجد بإذن الله.\nإدارة منصة أئمة — aemmah.com' },
   { label: 'شكر', text: 'السلام عليكم ورحمة الله الشيخ {الاسم}،\nنشكركم على تسجيلكم في منصة أئمة، ونسأل الله أن يبارك فيكم وفي جهودكم.\nإدارة منصة أئمة — aemmah.com' },
   { label: 'تحديث الملف', text: 'السلام عليكم ورحمة الله الشيخ {الاسم}،\nنرجو منكم مراجعة ملفكم على منصة أئمة وتحديثه (حالة التفرغ، عيّنة التلاوة، السيرة)، ليصل إلى المساجد بأفضل صورة.\naemmah.com' },
   { label: 'تذكير رمضان', text: 'السلام عليكم ورحمة الله الشيخ {الاسم}،\nرمضان على الأبواب، والمساجد تبحث عن أئمة للتراويح. حدّثوا حالة تفرغكم على منصة أئمة حتى تصلكم الطلبات.\naemmah.com' },
@@ -41,7 +42,7 @@ export function waNumber(raw: string): string {
 
 const SENT_KEY = 'aemmah-wa-sent';
 
-type Filter = 'all' | 'approved' | 'khateeb' | 'tarawih' | 'europe';
+type Filter = 'all' | 'approved' | 'new' | 'khateeb' | 'tarawih' | 'europe';
 
 export const WhatsAppPanel: React.FC<{ imams: ImamProfile[] }> = ({ imams }) => {
   const [contacts, setContacts] = useState<Record<string, ImamContact> | null>(null);
@@ -126,6 +127,7 @@ export const WhatsAppPanel: React.FC<{ imams: ImamProfile[] }> = ({ imams }) => 
     return imams
       .filter((i) => {
         if (filter === 'approved' && i.approvalStatus !== 'approved') return false;
+        if (filter === 'new' && Date.now() - new Date(i.createdAt || 0).getTime() > 30 * 86400e3) return false;
         if (filter === 'khateeb' && !isKhateeb(i) && imamRole(i.titles) !== 'khateeb') return false;
         if (filter === 'tarawih' && i.availabilityState !== 'ramadan_only') return false;
         if (filter === 'europe' && !i.livesInEurope) return false;
@@ -262,6 +264,7 @@ export const WhatsAppPanel: React.FC<{ imams: ImamProfile[] }> = ({ imams }) => 
         <div className="flex flex-wrap items-center gap-2">
           {chip('approved', 'المعتمدون')}
           {chip('all', 'الجميع')}
+          {chip('new', 'الجدد (آخر 30 يوماً)')}
           {chip('khateeb', 'الخطباء')}
           {chip('tarawih', 'التراويح')}
           {chip('europe', 'المقيمون في أوروبا')}
