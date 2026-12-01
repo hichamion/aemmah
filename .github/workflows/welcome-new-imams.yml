@@ -2,11 +2,11 @@ name: Welcome new imams
 
 # Sends each newly registered imam (profile created on or after SINCE) one welcome message in his inbox on
 # the platform, with what makes a profile reach mosques (photo, recitation, certificates…).
-# Runs every 6 hours; can also be run by hand. Uses the same FIREBASE_TOKEN secret as the other jobs.
+# Runs every hour (GitHub may start it a few minutes late); can also be run by hand. Uses the same FIREBASE_TOKEN secret as the other jobs.
 
 on:
   schedule:
-    - cron: '41 */6 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
