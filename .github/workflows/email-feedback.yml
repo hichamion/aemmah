@@ -1,0 +1,71 @@
+name: E-mail contact messages
+
+# Sends each new «راسل الإدارة» message (feedback collection) to admin@aemmah.com through Resend,
+# with Reply-To set to the visitor, so a reply from the mailbox reaches them directly.
+# Runs every 10 minutes (GitHub may start it a few minutes late); can also be run by hand.
+# Needs the FIREBASE_TOKEN secret (same as the other jobs) and a RESEND_API_KEY secret.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list what would be sent'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: email-feedback
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: applied-sunspot-701dl
+  DATABASE_ID: ai-studio-mihrab-c46bc70f-faae-41ff-93c4-7abfe9c33fc3
+  SINCE: '2026-12-02'
+
+jobs:
+  email:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get an access token
+        id: token
+        env:
+          FB_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FB_TOKEN" ] || [ -z "$RESEND_API_KEY" ]; then
+            echo "### ⚠️ FIREBASE_TOKEN or RESEND_API_KEY is missing — no e-mail was sent" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Exchange the firebase-tools refresh token for an access token (public firebase-tools OAuth client).
+          ACCESS=$(curl -sS -X POST https://oauth2.googleapis.com/token \
+            -d client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com \
+            -d client_secret=j9iVZfS8kkCEFUPaAeJV0sAi \
+            -d grant_type=refresh_token \
+            --data-urlencode refresh_token="$FB_TOKEN" | jq -r .access_token)
+          [ -n "$ACCESS" ] && [ "$ACCESS" != null ] || { echo "Could not get an access token"; exit 1; }
+          echo "::add-mask::$ACCESS"
+          echo "access=$ACCESS" >> "$GITHUB_OUTPUT"
+
+      - name: Send e-mails
+        if: steps.token.outputs.skip != '1'
+        env:
+          ACCESS_TOKEN: ${{ steps.token.outputs.access }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: node scripts/email-feedback.mjs

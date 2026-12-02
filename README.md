@@ -115,6 +115,27 @@ npm run deploy:rules
    - أضف أي حقل، مثلاً `note: "owner"`.
 4. حدّث الصفحة، فتظهر لك **لوحة الإدارة**.
 
+### 5. وصول رسائل «راسل الإدارة» إلى البريد
+كل رسالة جديدة من صفحة `#/contact` يرسلها `.github/workflows/email-feedback.yml` كل 10 دقائق تقريباً إلى `admin@aemmah.com`، وفيها البريد الذي تركه المرسل كعنوان للرد (Reply-To)، فيصل ردّك إليه مباشرة.
+يتم الإرسال عبر [Resend](https://resend.com) لأن خطة Zoho Mail المجانية لا تتيح SMTP ولا IMAP للحسابات الجديدة. خطة Resend المجانية: 3000 رسالة في الشهر و100 في اليوم.
+1. أنشئ حساباً في Resend، ثم افتح **Domains → Add Domain** وأدخل النطاق الفرعي `alerts.aemmah.com`، لا `aemmah.com` نفسه. بهذا يبقى إرسال المنصة منفصلاً عن بريد Zoho، فلا تتأثر سجلاته ولا سمعته.
+2. أضف لدى مسجّل النطاق سجلات DNS التي يعرضها Resend، وانسخ قيمها كما هي (اترك **Custom Return Path** على `send`، و**Tracking** معطّلاً):
+   - `TXT` باسم `resend._domainkey.alerts`: مفتاح DKIM.
+   - `CNAME` باسم `send.alerts` و`CNAME` باسم `rsend.alerts`: يشيران إلى نطاقات Resend (مثل `send.forge.rmta.net` و`rsend-euw1.forge.rmta.net` في منطقة أوروبا). يلزم السجلان معاً ليتم التحقق.
+   - اختياري: `TXT` باسم `_dmarc.alerts` بالقيمة `v=DMARC1; p=none;`.
+
+   **لا تغيّر** سجلات `aemmah.com` نفسه (MX وSPF وDKIM)، فهي التي توصل البريد إلى Zoho. انتظر حتى تصير الحالة **Verified**.
+3. افتح **API Keys → Create API Key** واختر صلاحية **Sending access**، ثم انسخ المفتاح.
+4. في GitHub افتح **Settings ← Secrets and variables ← Actions ← New repository secret**:
+   - الاسم: `RESEND_API_KEY`
+   - القيمة: المفتاح الذي نسخته.
+
+   ويستعمل الإجراء أيضاً `FIREBASE_TOKEN` من الخطوة 2 (ج).
+5. للتجربة افتح **Actions ← E-mail contact messages ← Run workflow**. اختيار «dry run» يعرض ما سيُرسل دون إرساله.
+
+المرسل الافتراضي هو `منصة أئمة <contact@alerts.aemmah.com>`، ولا يحتاج هذا العنوان إلى صندوق بريد. لتغييره أضف في **Variables** متغيراً اسمه `MAIL_FROM`.
+تُرسل فقط الرسائل التي وصلت منذ 2026-12-02 (`SINCE` في ملف الإجراء)، وكل رسالة مرة واحدة. إن فشل الإرسال، تُعاد المحاولة في التشغيل التالي.
+
 ## النشر على الإنترنت
 
 **النشر: GitHub Pages** على `https://aemmah.com/`. كل دفعة (push) إلى `main` تشغّل `.github/workflows/deploy.yml`: فحص الأنواع ثم البناء ثم النشر. يحتوي `public/CNAME` على النطاق المخصّص كي يبقى مضبوطاً بعد كل نشر.
@@ -153,6 +174,8 @@ npm run deploy
 | `applications/{mosqueId}_{imamUid}` | طلبات الترشح | الإمام وصاحب المسجد والإدارة |
 | `messages/{id}` | الرسائل | الطرفان فقط |
 | `reports/{id}` | البلاغات | الإدارة فقط |
+| `feedback/{id}` | رسائل «راسل الإدارة» | الإدارة فقط |
+| `feedbackEmails/{id}` | ما أُرسل منها إلى البريد (يكتبه إجراء GitHub) | لا أحد من الموقع |
 
 **متى يصبح حساب المسجد موثقاً؟** عندما يوافق المدير على أول إعلان له. عندها تظهر له أرقام الأئمة **المعتمدين** فقط.
 ويُسحب التوثيق تلقائياً إذا رُفض أو حُذف آخر إعلان معتمد له.
