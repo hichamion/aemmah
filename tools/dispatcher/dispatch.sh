@@ -7,11 +7,11 @@
 #   GITHUB_TOKEN  token allowed to start workflows on the repo (fine-grained: Actions read & write)
 #   REPO          default hichamion/aemmah
 #   JOBS          "<workflow file>:<every N minutes> …"
-#                 default "email-feedback.yml:10 welcome-new-imams.yml:60"
+#                 default "hourly-jobs.yml:60"
 set -u
 : "${GITHUB_TOKEN:?GITHUB_TOKEN is missing, put it in the env file}"
 REPO="${REPO:-hichamion/aemmah}"
-JOBS="${JOBS:-email-feedback.yml:10 welcome-new-imams.yml:60}"
+JOBS="${JOBS:-hourly-jobs.yml:60}"
 
 log() { echo "$(date -u '+%Y-%m-%d %H:%M:%S UTC') $*"; }
 

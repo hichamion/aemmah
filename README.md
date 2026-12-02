@@ -115,9 +115,12 @@ npm run deploy:rules
    - أضف أي حقل، مثلاً `note: "owner"`.
 4. حدّث الصفحة، فتظهر لك **لوحة الإدارة**.
 
-### 5. وصول رسائل «راسل الإدارة» إلى البريد
-كل رسالة جديدة من صفحة `#/contact` يرسلها `.github/workflows/email-feedback.yml` كل 10 دقائق تقريباً إلى `admin@aemmah.com`، وفيها البريد الذي تركه المرسل كعنوان للرد (Reply-To)، فيصل ردّك إليه مباشرة.
-يتم الإرسال عبر [Resend](https://resend.com) لأن خطة Zoho Mail المجانية لا تتيح SMTP ولا IMAP للحسابات الجديدة. خطة Resend المجانية: 3000 رسالة في الشهر و100 في اليوم.
+### 5. البريد: رسائل «راسل الإدارة» وترحيب الأئمة
+إجراء واحد هو `.github/workflows/hourly-jobs.yml` («Hourly jobs») يعمل كل ساعة ويقوم بمهمتين:
+- **رسائل «راسل الإدارة»:** كل رسالة جديدة من صفحة `#/contact` تُرسل إلى `admin@aemmah.com`، وفيها البريد الذي تركه المرسل كعنوان للرد (Reply-To)، فيصل ردّك إليه مباشرة.
+- **ترحيب الأئمة الجدد:** كل إمام يسجّل ملفه تصله رسالة ترحيب في «علبة الرسائل» بالمنصة، ونفس الرسالة مرة واحدة على بريده (بريد التواصل في ملفه، وإلا بريد حسابه). الرد على هذا البريد يصل إلى `admin@aemmah.com`. ولا يصل البريد إلى من رُحّب بهم قبل هذه الميزة.
+
+يتم الإرسال عبر [Resend](https://resend.com) لأن خطة Zoho Mail المجانية لا تتيح SMTP ولا IMAP للحسابات الجديدة. خطة Resend المجانية: 3000 رسالة في الشهر و100 في اليوم، للمهمتين معاً.
 1. أنشئ حساباً في Resend، ثم افتح **Domains → Add Domain** وأدخل النطاق الفرعي `alerts.aemmah.com`، لا `aemmah.com` نفسه. بهذا يبقى إرسال المنصة منفصلاً عن بريد Zoho، فلا تتأثر سجلاته ولا سمعته.
 2. أضف لدى مسجّل النطاق سجلات DNS التي يعرضها Resend، وانسخ قيمها كما هي (اترك **Custom Return Path** على `send`، و**Tracking** معطّلاً):
    - `TXT` باسم `resend._domainkey.alerts`: مفتاح DKIM.
@@ -131,14 +134,14 @@ npm run deploy:rules
    - القيمة: المفتاح الذي نسخته.
 
    ويستعمل الإجراء أيضاً `FIREBASE_TOKEN` من الخطوة 2 (ج).
-5. للتجربة افتح **Actions ← E-mail contact messages ← Run workflow**. اختيار «dry run» يعرض ما سيُرسل دون إرساله.
+5. للتجربة افتح **Actions ← Hourly jobs ← Run workflow**. اختيار «dry run» يعرض ما سيُرسل دون إرساله.
 
 المرسل الافتراضي هو `منصة أئمة <contact@alerts.aemmah.com>`، ولا يحتاج هذا العنوان إلى صندوق بريد. لتغييره أضف في **Variables** متغيراً اسمه `MAIL_FROM`.
-تُرسل فقط الرسائل التي وصلت منذ 2026-12-02 (`SINCE` في ملف الإجراء)، وكل رسالة مرة واحدة. إن فشل الإرسال، تُعاد المحاولة في التشغيل التالي.
-يحفظ الإجراء موضعه في `jobState/email-feedback`، فلا يقرأ إلا رسائل آخر يوم قبل ذلك الموضع. لذلك لا يكلّف التشغيل الذي لا جديد فيه إلا قراءتين تقريباً من حصة Firestore المجانية (50,000 قراءة يومياً للموقع كله)، مهما كثرت الرسائل. وكذلك يفعل إجراء الترحيب بالأئمة في `jobState/welcome-new-imams`.
+تُرسل فقط رسائل «راسل الإدارة» التي وصلت منذ 2026-12-02، وترحيب الأئمة الذين سجّلوا منذ 2026-12-01 (`SINCE` في ملف الإجراء)، وكل واحدة مرة واحدة. إن فشل إرسال بريد، تُعاد المحاولة في التشغيل التالي.
+تحفظ كل مهمة موضعها في `jobState`، فلا تقرأ إلا ما جدّ في آخر يوم قبل ذلك الموضع. لذلك لا يكلّف التشغيل الذي لا جديد فيه إلا قراءات قليلة من حصة Firestore المجانية (50,000 قراءة يومياً للموقع كله)، مهما كثرت الرسائل والأئمة.
 
-### 6. تشغيل المهام في وقتها (اختياري، بخادم Docker)
-جدول GitHub المجاني (`schedule`) يتأخر على هذا المستودع ساعات، وقد لا يعمل أصلاً. لذلك يوجد في `tools/dispatcher` حاوية صغيرة تطلب من GitHub كل 10 دقائق تشغيل «E-mail contact messages»، وكل ساعة تشغيل «Welcome new imams».
+### 6. تشغيل الإجراء في وقته (اختياري، بخادم Docker)
+جدول GitHub المجاني (`schedule`) يتأخر على هذا المستودع ساعات، وقد لا يعمل أصلاً. لذلك يوجد في `tools/dispatcher` حاوية صغيرة تطلب من GitHub تشغيل «Hourly jobs» كل ساعة.
 تعمل المهام نفسها على GitHub بالأسرار المحفوظة هناك. أما الخادم فلا يحمل إلا رمز GitHub، ولا يعتمد عليه شيء: إن توقف، عادت المهام إلى جدول GitHub وإلى زر «Run workflow».
 
 1. **رمز GitHub** (يُنشئه حساب `hichamion` لأنه مالك المستودع؛ الرموز الدقيقة لا تصل إلى مستودعات حساب آخر): **Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token**.
@@ -151,12 +154,12 @@ npm run deploy:rules
    ( umask 077 && curl -fsSL -o dispatcher.env https://raw.githubusercontent.com/hichamion/aemmah/main/tools/dispatcher/dispatcher.env.example )
    nano dispatcher.env          # ضع الرمز بعد GITHUB_TOKEN=
    docker compose up -d --build
-   docker compose logs -f       # يظهر «started email-feedback.yml» كل 10 دقائق
+   docker compose logs -f       # يظهر «started hourly-jobs.yml» كل ساعة
    ```
    الملف `dispatcher.env` لا يقرؤه إلا مالكه (`chmod 600`). ويُبنى الـ image من المستودع مباشرة، فلا حاجة إلى نسخه.
 3. لإيقافه: `docker compose down`، ثم احذف الرمز من GitHub.
 
-للتحديث بعد تغيير `tools/dispatcher`: `docker compose up -d --build`. ولتغيير التوقيت أضف إلى `dispatcher.env` مثلاً `JOBS=email-feedback.yml:30 welcome-new-imams.yml:60` (الأرقام بالدقائق).
+للتحديث بعد تغيير `tools/dispatcher`: `docker compose up -d --build`. ولتغيير التوقيت أضف إلى `dispatcher.env` مثلاً `JOBS=hourly-jobs.yml:30` (الرقم بالدقائق).
 
 ## النشر على الإنترنت
 

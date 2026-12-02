@@ -3,7 +3,7 @@
  * E-mails every new «راسل الإدارة» message (feedback/{id}) to the admin mailbox, so it doesn't have to be
  * checked in the admin panel. Sent through Resend (https://resend.com), from the alerts.aemmah.com subdomain
  * (kept apart from aemmah.com, whose mail is Zoho's), with Reply-To set to the visitor's e-mail when there is one.
- * Run by .github/workflows/email-feedback.yml.
+ * Run by .github/workflows/hourly-jobs.yml.
  *
  * Only messages created on or after SINCE are sent, each one once: the job keeps feedbackEmails/{id}, and
  * how far it got in jobState/email-feedback (no website user can read or write either collection).
@@ -59,6 +59,8 @@ const isEmail = (s) => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(s);
 const oneLine = (s, max) => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ADMIN_URL = 'https://aemmah.com/#/admin';
+/** The app icon, from the live site (e-mail clients don't show SVG or attached-by-path images). */
+const LOGO_URL = 'https://aemmah.com/icon-192.png';
 const when = (iso) => {
   const d = new Date(iso);
   if (isNaN(d)) return iso;
@@ -89,9 +91,14 @@ function feedbackHtml(id, f, kind, name, canReply) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#effaf8;padding:24px 12px;font-family:Tahoma,'Segoe UI',Arial,sans-serif;">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #d7f0eb;" dir="rtl">
-  <tr><td style="background:#0c1d22;padding:22px 28px;border-bottom:3px solid #c9a24e;text-align:right;">
-    <div style="color:#e4c67f;font-size:22px;font-weight:bold;">منصة أئمة</div>
-    <div style="color:#d7f0eb;font-size:14px;margin-top:4px;">من صفحة «راسل الإدارة»</div>
+  <tr><td style="background:#0c1d22;padding:18px 24px;border-bottom:3px solid #c9a24e;">
+    <table role="presentation" cellpadding="0" cellspacing="0" dir="rtl"><tr>
+      <td style="vertical-align:middle;padding-left:14px;"><img src="${LOGO_URL}" width="56" height="56" alt="منصة أئمة" style="display:block;border:0;border-radius:12px;"></td>
+      <td style="vertical-align:middle;text-align:right;">
+        <div style="color:#e4c67f;font-size:22px;font-weight:bold;">منصة أئمة</div>
+        <div style="color:#d7f0eb;font-size:14px;margin-top:4px;">من صفحة «راسل الإدارة»</div>
+      </td>
+    </tr></table>
   </td></tr>
   <tr><td style="padding:22px 28px 6px;text-align:right;">
     <table role="presentation" cellpadding="0" cellspacing="0" dir="rtl">
