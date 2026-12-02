@@ -57,26 +57,90 @@ const KINDS = { message: 'رسالة', suggestion: 'اقتراح', problem: 'م�
 const isEmail = (s) => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(s);
 /** One line, no control characters, for the subject. */
 const oneLine = (s, max) => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ADMIN_URL = 'https://aemmah.com/#/admin';
+const when = (iso) => {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return new Intl.DateTimeFormat('ar', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Berlin', numberingSystem: 'latn' }).format(d);
+};
+
+/** «Reply» button: opens a new e-mail to the visitor with the subject, a greeting and their message quoted. */
+function replyLink(f) {
+  const quoted = f.message.slice(0, 600).split('\n').map((l) => `> ${l}`).join('\n') + (f.message.length > 600 ? '\n> …' : '');
+  const body = `السلام عليكم ورحمة الله وبركاته،\n\n\n\nإدارة منصة أئمة\nhttps://aemmah.com\n\n${quoted}`;
+  // Address kept readable (some clients don't decode %40); only characters that would break the link are encoded.
+  const to = f.email.replace(/[?&#%]/g, encodeURIComponent);
+  return `mailto:${to}?subject=${encodeURIComponent('رد: رسالتك إلى منصة أئمة')}&body=${encodeURIComponent(body)}`;
+}
+
+const button = (href, label, primary) =>
+  `<a href="${esc(href)}" style="display:inline-block;margin:4px;padding:12px 26px;border-radius:10px;font-weight:bold;font-size:15px;text-decoration:none;${
+    primary ? 'background:#c9a24e;color:#0c1d22;' : 'background:#ffffff;color:#194844;border:1px solid #b0e0d7;'
+  }">${label}</a>`;
+
+const row = (label, value) =>
+  `<tr><td style="padding:6px 0;color:#4fa89a;font-size:13px;white-space:nowrap;vertical-align:top;">${label}</td><td style="padding:6px 12px 6px 0;color:#153b38;font-size:14px;">${value}</td></tr>`;
+
+function feedbackHtml(id, f, kind, name, canReply) {
+  return `<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#effaf8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#effaf8;padding:24px 12px;font-family:Tahoma,'Segoe UI',Arial,sans-serif;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #d7f0eb;" dir="rtl">
+  <tr><td style="background:#0c1d22;padding:22px 28px;border-bottom:3px solid #c9a24e;text-align:right;">
+    <div style="color:#e4c67f;font-size:22px;font-weight:bold;">منصة أئمة</div>
+    <div style="color:#d7f0eb;font-size:14px;margin-top:4px;">من صفحة «راسل الإدارة»</div>
+  </td></tr>
+  <tr><td style="padding:22px 28px 6px;text-align:right;">
+    <table role="presentation" cellpadding="0" cellspacing="0" dir="rtl">
+      ${row('النوع', `<span style="background:#d7f0eb;color:#194844;border-radius:999px;padding:2px 10px;font-size:13px;">${esc(kind)}</span>`)}
+      ${row('الاسم', esc(name))}
+      ${row('البريد', canReply ? `<a href="mailto:${esc(f.email)}" style="color:#137a8f;">${esc(f.email)}</a>` : `<span style="color:#4fa89a;">${f.email ? `${esc(f.email)} (غير صالح)` : 'لم يترك بريداً'}</span>`)}
+      ${f.senderUid ? row('الحساب', 'مسجّل في المنصة') : ''}
+      ${row('التاريخ', esc(when(f.createdAt)))}
+    </table>
+  </td></tr>
+  <tr><td style="padding:12px 28px 4px;">
+    <div dir="auto" style="background:#f7f3e8;border-right:4px solid #c9a24e;border-radius:8px;padding:16px 18px;color:#0c2539;font-size:15px;line-height:1.8;white-space:pre-wrap;text-align:start;">${esc(f.message)}</div>
+  </td></tr>
+  <tr><td align="center" style="padding:20px 28px 8px;">
+    ${canReply ? button(replyLink(f), 'الرد على المرسل', true) : ''}
+    ${button(ADMIN_URL, 'فتح لوحة الإدارة', !canReply)}
+  </td></tr>
+  <tr><td style="padding:8px 28px 22px;color:#4fa89a;font-size:12px;line-height:1.7;text-align:center;">
+    ${canReply ? 'ويمكنك أيضاً الضغط على «رد» في بريدك، فيصل ردّك إلى المرسل مباشرة.<br>' : 'لم يترك المرسل بريداً صالحاً، فلا يمكن الرد عليه بالبريد.<br>'}
+    الرسالة محفوظة أيضاً في لوحة الإدارة ← رسائل الزوار (${esc(id)}).
+  </td></tr>
+</table>
+<div style="color:#4fa89a;font-size:11px;margin-top:12px;">aemmah.com</div>
+</td></tr>
+</table>
+</body></html>`;
+}
 
 export function feedbackEmail(id, f) {
   const kind = KINDS[f.kind] || 'رسالة';
   const name = oneLine(f.name, 120) || 'زائر';
+  const canReply = isEmail(f.email);
   return {
     from: FROM,
     to: [TO],
-    ...(isEmail(f.email) ? { reply_to: f.email } : {}),
+    ...(canReply ? { reply_to: f.email } : {}),
     subject: `[منصة أئمة] ${kind} من ${name}`,
+    html: feedbackHtml(id, f, kind, name, canReply),
     text: `من صفحة «راسل الإدارة» (${kind}):
 
 الاسم: ${name}
 البريد: ${f.email || '— (لم يترك بريداً)'}
-${f.senderUid ? `حساب في المنصة: ${f.senderUid}\n` : ''}التاريخ: ${f.createdAt}
+${f.senderUid ? 'الحساب: مسجّل في المنصة\n' : ''}التاريخ: ${when(f.createdAt)}
 
 ${f.message}
 
 —
-${isEmail(f.email) ? 'للرد: اضغط «رد» في بريدك، فيصل الرد إلى المرسل مباشرة.\n' : ''}وتجدها أيضاً في لوحة الإدارة ← رسائل الزوار (رقمها ${id}).
-https://aemmah.com/#/admin`,
+${canReply ? 'للرد: اضغط «رد» في بريدك، فيصل الرد إلى المرسل مباشرة.\n' : ''}وتجدها أيضاً في لوحة الإدارة ← رسائل الزوار (رقمها ${id}).
+${ADMIN_URL}`,
   };
 }
 
