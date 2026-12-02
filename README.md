@@ -119,10 +119,9 @@ npm run deploy:rules
 كل رسالة جديدة من صفحة `#/contact` يرسلها `.github/workflows/email-feedback.yml` كل 10 دقائق تقريباً إلى `admin@aemmah.com`، وفيها البريد الذي تركه المرسل كعنوان للرد (Reply-To)، فيصل ردّك إليه مباشرة.
 يتم الإرسال عبر [Resend](https://resend.com) لأن خطة Zoho Mail المجانية لا تتيح SMTP ولا IMAP للحسابات الجديدة. خطة Resend المجانية: 3000 رسالة في الشهر و100 في اليوم.
 1. أنشئ حساباً في Resend، ثم افتح **Domains → Add Domain** وأدخل النطاق الفرعي `alerts.aemmah.com`، لا `aemmah.com` نفسه. بهذا يبقى إرسال المنصة منفصلاً عن بريد Zoho، فلا تتأثر سجلاته ولا سمعته.
-2. أضف لدى مسجّل النطاق سجلات DNS التي يعرضها Resend، وانسخ قيمها كما هي:
+2. أضف لدى مسجّل النطاق سجلات DNS التي يعرضها Resend، وانسخ قيمها كما هي (اترك **Custom Return Path** على `send`، و**Tracking** معطّلاً):
    - `TXT` باسم `resend._domainkey.alerts`: مفتاح DKIM.
-   - `MX` باسم `send.alerts`: القيمة `feedback-smtp.<region>.amazonses.com` والأولوية 10.
-   - `TXT` باسم `send.alerts`: القيمة `v=spf1 include:amazonses.com ~all`.
+   - `CNAME` باسم `send.alerts` و`CNAME` باسم `rsend.alerts`: يشيران إلى نطاقات Resend (مثل `send.forge.rmta.net` و`rsend-euw1.forge.rmta.net` في منطقة أوروبا). يلزم السجلان معاً ليتم التحقق.
    - اختياري: `TXT` باسم `_dmarc.alerts` بالقيمة `v=DMARC1; p=none;`.
 
    **لا تغيّر** سجلات `aemmah.com` نفسه (MX وSPF وDKIM)، فهي التي توصل البريد إلى Zoho. انتظر حتى تصير الحالة **Verified**.
