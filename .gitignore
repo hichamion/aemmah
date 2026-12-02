@@ -4,3 +4,4 @@ dist/
 *.log
 .firebase/
 .env*
+dispatcher.env

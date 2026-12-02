@@ -135,6 +135,28 @@ npm run deploy:rules
 
 المرسل الافتراضي هو `منصة أئمة <contact@alerts.aemmah.com>`، ولا يحتاج هذا العنوان إلى صندوق بريد. لتغييره أضف في **Variables** متغيراً اسمه `MAIL_FROM`.
 تُرسل فقط الرسائل التي وصلت منذ 2026-12-02 (`SINCE` في ملف الإجراء)، وكل رسالة مرة واحدة. إن فشل الإرسال، تُعاد المحاولة في التشغيل التالي.
+يحفظ الإجراء موضعه في `jobState/email-feedback`، فلا يقرأ إلا رسائل آخر يوم قبل ذلك الموضع. لذلك لا يكلّف التشغيل الذي لا جديد فيه إلا قراءتين تقريباً من حصة Firestore المجانية (50,000 قراءة يومياً للموقع كله)، مهما كثرت الرسائل. وكذلك يفعل إجراء الترحيب بالأئمة في `jobState/welcome-new-imams`.
+
+### 6. تشغيل المهام في وقتها (اختياري، بخادم Docker)
+جدول GitHub المجاني (`schedule`) يتأخر على هذا المستودع ساعات، وقد لا يعمل أصلاً. لذلك يوجد في `tools/dispatcher` حاوية صغيرة تطلب من GitHub كل 10 دقائق تشغيل «E-mail contact messages»، وكل ساعة تشغيل «Welcome new imams».
+تعمل المهام نفسها على GitHub بالأسرار المحفوظة هناك. أما الخادم فلا يحمل إلا رمز GitHub، ولا يعتمد عليه شيء: إن توقف، عادت المهام إلى جدول GitHub وإلى زر «Run workflow».
+
+1. **رمز GitHub** (يُنشئه حساب `hichamion` لأنه مالك المستودع؛ الرموز الدقيقة لا تصل إلى مستودعات حساب آخر): **Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token**.
+   - Repository access: **Only select repositories** ← `hichamion/aemmah`
+   - Permissions ← Repository permissions ← **Actions: Read and write** (ولا شيء غيره)
+2. على الخادم، في مجلد خاص:
+   ```bash
+   mkdir -p ~/aemmah-dispatcher && cd ~/aemmah-dispatcher
+   curl -fsSLO https://raw.githubusercontent.com/hichamion/aemmah/main/tools/dispatcher/compose.yaml
+   ( umask 077 && curl -fsSL -o dispatcher.env https://raw.githubusercontent.com/hichamion/aemmah/main/tools/dispatcher/dispatcher.env.example )
+   nano dispatcher.env          # ضع الرمز بعد GITHUB_TOKEN=
+   docker compose up -d --build
+   docker compose logs -f       # يظهر «started email-feedback.yml» كل 10 دقائق
+   ```
+   الملف `dispatcher.env` لا يقرؤه إلا مالكه (`chmod 600`). ويُبنى الـ image من المستودع مباشرة، فلا حاجة إلى نسخه.
+3. لإيقافه: `docker compose down`، ثم احذف الرمز من GitHub.
+
+للتحديث بعد تغيير `tools/dispatcher`: `docker compose up -d --build`. ولتغيير التوقيت أضف إلى `dispatcher.env` مثلاً `JOBS=email-feedback.yml:30 welcome-new-imams.yml:60` (الأرقام بالدقائق).
 
 ## النشر على الإنترنت
 

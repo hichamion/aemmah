@@ -4,8 +4,8 @@
  * («إدارة منصة أئمة»), reminding them what makes a profile reach mosques: photo, recitation sample,
  * certificates, experience… Run by .github/workflows/welcome-new-imams.yml.
  *
- * Only imam profiles created on or after SINCE get it, each one once: the job keeps
- * welcomes/{imamId} (no website user can read or write that collection).
+ * Only imam profiles created on or after SINCE get it, each one once: the job keeps welcomes/{imamId}, and
+ * how far it got in jobState/welcome-new-imams (no website user can read or write either collection).
  *
  * Environment:
  *   ACCESS_TOKEN    OAuth token with the cloud-platform scope (the emulators accept "owner")
@@ -69,11 +69,26 @@ export const welcomeText = (name) =>
 
 إدارة منصة أئمة — aemmah.com`;
 
+/**
+ * Where the last run got to: jobState/welcome-new-imams.createdAt. Each run only reads imams from a day before
+ * that point on, so a run with nothing new costs ~2 reads however many imams there are (the free Firestore plan
+ * allows 50,000 reads a day for the whole site). createdAt comes from the imam's clock, hence the day of
+ * overlap; welcomes/{imamId} keeps an imam from being welcomed twice.
+ */
+const STATE = `${FS}/v1/${ROOT}/jobState/welcome-new-imams`;
+const OVERLAP_MS = 24 * 60 * 60 * 1000;
+
 async function main() {
+  const startedAt = new Date().toISOString();
+  const state = await api('GET', STATE);
+  const saved = state ? get(state, 'createdAt') : '';
+  const dayBefore = saved ? new Date(Date.parse(saved) - OVERLAP_MS).toISOString() : '';
+  const from = dayBefore > SINCE ? dayBefore : SINCE;
   const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
     structuredQuery: {
       from: [{ collectionId: 'imams' }],
-      where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: str(SINCE) } },
+      where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: str(from) } },
+      orderBy: [{ field: { fieldPath: 'createdAt' } }],
     },
   });
   const imams = (out || []).filter((r) => r.document).map((r) => r.document);
@@ -107,10 +122,15 @@ async function main() {
     await api('PATCH', `${FS}/v1/${ROOT}/welcomes/${id}`, { fields: fields({ sentAt: now, ownerUid: owner }) });
     sent++;
   }
-  console.log(`${sent} welcome message(s) ${DRY ? 'would be ' : ''}sent; ${imams.length} imam(s) registered since ${SINCE}.`);
+  // Errors above stop the run before this point, so the position only moves when everyone was handled;
+  // never past now, in case an imam's clock is ahead.
+  const newest = imams.length ? get(imams[imams.length - 1], 'createdAt') : '';
+  const next = newest < startedAt ? newest : startedAt;
+  if (!DRY && next > saved) await api('PATCH', STATE, { fields: fields({ createdAt: next, updatedAt: startedAt }) });
+  console.log(`${sent} welcome message(s) ${DRY ? 'would be ' : ''}sent; ${imams.length} imam(s) read since ${from}.`);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import('node:fs');
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Welcome messages\n${sent} sent (${imams.length} imams registered since ${SINCE}).\n`);
+    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Welcome messages\n${sent} sent (${imams.length} imams read since ${from}).\n`);
   }
 }
 

@@ -5,8 +5,8 @@
  * (kept apart from aemmah.com, whose mail is Zoho's), with Reply-To set to the visitor's e-mail when there is one.
  * Run by .github/workflows/email-feedback.yml.
  *
- * Only messages created on or after SINCE are sent, each one once: the job keeps feedbackEmails/{id}
- * (no website user can read or write that collection).
+ * Only messages created on or after SINCE are sent, each one once: the job keeps feedbackEmails/{id}, and
+ * how far it got in jobState/email-feedback (no website user can read or write either collection).
  *
  * Environment:
  *   ACCESS_TOKEN    OAuth token with the cloud-platform scope (the emulators accept "owner")
@@ -156,11 +156,25 @@ async function send(id, email) {
   return JSON.parse(text).id;
 }
 
+/**
+ * Where the last run got to: jobState/email-feedback.createdAt. Each run only reads messages from a day before
+ * that point on, so a run with nothing new costs ~2 reads however many messages there are (the free Firestore
+ * plan allows 50,000 reads a day for the whole site). createdAt comes from the visitor's clock, hence the day
+ * of overlap; feedbackEmails/{id} keeps a message from being sent twice.
+ */
+const STATE = `${FS}/v1/${ROOT}/jobState/email-feedback`;
+const OVERLAP_MS = 24 * 60 * 60 * 1000;
+
 async function main() {
+  const startedAt = new Date().toISOString();
+  const state = await api('GET', STATE);
+  const saved = state ? get(state, 'createdAt') : '';
+  const dayBefore = saved ? new Date(Date.parse(saved) - OVERLAP_MS).toISOString() : '';
+  const from = dayBefore > SINCE ? dayBefore : SINCE;
   const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
     structuredQuery: {
       from: [{ collectionId: 'feedback' }],
-      where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: str(SINCE) } },
+      where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: str(from) } },
       orderBy: [{ field: { fieldPath: 'createdAt' } }],
     },
   });
@@ -183,10 +197,15 @@ async function main() {
       failed++;
     }
   }
-  console.log(`${sent} e-mail(s) ${DRY ? 'would be ' : ''}sent to ${TO}${failed ? `, ${failed} failed` : ''}; ${items.length} message(s) since ${SINCE}.`);
+  // Move forward only when everything went out (a failed one must stay in the window), and never past now,
+  // in case a visitor's clock is ahead.
+  const newest = items.length ? get(items[items.length - 1], 'createdAt') : '';
+  const next = newest < startedAt ? newest : startedAt;
+  if (!DRY && !failed && next > saved) await api('PATCH', STATE, { fields: fields({ createdAt: next, updatedAt: startedAt }) });
+  console.log(`${sent} e-mail(s) ${DRY ? 'would be ' : ''}sent to ${TO}${failed ? `, ${failed} failed` : ''}; ${items.length} message(s) read since ${from}.`);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import('node:fs');
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Contact-form e-mails\n${sent} sent to ${TO}${failed ? `, **${failed} failed**` : ''} (${items.length} messages since ${SINCE}).\n`);
+    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Contact-form e-mails\n${sent} sent to ${TO}${failed ? `, **${failed} failed**` : ''} (${items.length} messages read since ${from}).\n`);
   }
   if (failed) process.exit(1);
 }

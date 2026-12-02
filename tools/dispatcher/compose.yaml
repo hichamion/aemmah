@@ -1,0 +1,15 @@
+# Starts the e-mail and welcome jobs on GitHub on time (see README, «تشغيل المهام في وقتها»).
+# On the server: put this file and dispatcher.env (chmod 600) in one folder, then `docker compose up -d`.
+services:
+  aemmah-dispatcher:
+    build: https://github.com/hichamion/aemmah.git#main:tools/dispatcher
+    image: aemmah-dispatcher
+    env_file: ./dispatcher.env
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 32m
+    logging:
+      driver: json-file
+      options: { max-size: 1m, max-file: '3' }
