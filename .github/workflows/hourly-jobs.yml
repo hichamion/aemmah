@@ -7,7 +7,7 @@ name: Hourly jobs
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '38 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
