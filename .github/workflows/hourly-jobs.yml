@@ -1,7 +1,7 @@
 name: Hourly jobs
 
 # Every hour (GitHub may start it late; tools/dispatcher can start it on time), and by hand:
-#  1. Welcome new imams: one welcome message in their inbox on the platform, and once by e-mail.
+#  1. Welcome new imams and mosque accounts: one welcome message in their inbox on the platform, and once by e-mail.
 #  2. E-mail contact messages: each new «راسل الإدارة» message to admin@aemmah.com, Reply-To the visitor.
 # Both read only what is new since the last run (jobState in Firestore). Secrets: FIREBASE_TOKEN, RESEND_API_KEY.
 
@@ -66,14 +66,14 @@ jobs:
           echo "::add-mask::$ACCESS"
           echo "access=$ACCESS" >> "$GITHUB_OUTPUT"
 
-      - name: Welcome new imams
+      - name: Welcome new imams and mosques
         if: steps.token.outputs.skip != '1'
         env:
           ACCESS_TOKEN: ${{ steps.token.outputs.access }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           SINCE: '2026-12-01'
-        run: node scripts/welcome-new-imams.mjs
+        run: node scripts/welcome-new-members.mjs
 
       # Runs even if the welcome step failed.
       - name: E-mail contact messages

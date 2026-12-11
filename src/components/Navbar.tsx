@@ -4,7 +4,7 @@ import { UserRole } from '../types';
 import type { View } from '../App';
 import { DEFAULT_IMAM_SILHOUETTE_AVATAR, getSafeImamAvatar } from '../utils/helpers';
 import { LogoMark } from './Logo';
-import { MessagesSquare, Menu, X, ShieldCheck, LogIn, LogOut, User as UserIcon, Edit3, Mail, ChevronDown, Trash2, Settings as SettingsIcon, Smartphone, Globe } from 'lucide-react';
+import { MessagesSquare, Menu, X, ShieldCheck, LogIn, LogOut, User as UserIcon, Edit3, Mail, ChevronDown, Trash2, Settings as SettingsIcon, Smartphone, Globe, BookOpen } from 'lucide-react';
 import { t } from '../i18n';
 import { LanguageButtons, LanguageMenu } from './LanguagePicker';
 
@@ -315,6 +315,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                         </button>
                       )}
 
+                      {currentRole !== 'admin' && (
+                        <button
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            setCurrentView('guide');
+                          }}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-100 text-slate-800 font-bold transition cursor-pointer text-start"
+                        >
+                          <BookOpen className="w-4 h-4 text-emerald-700 shrink-0" />
+                          <span>{t('دليل الاستعمال')}</span>
+                        </button>
+                      )}
+
                       {currentRole === 'admin' && (
                         <button
                           onClick={() => {
@@ -442,6 +455,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <MessagesSquare className="w-4 h-4" />
               <span>{t('المجتمع — ملتقى الأئمة')}</span>
+            </button>
+
+            <button
+              onClick={() => { setCurrentView('guide'); setMobileMenuOpen(false); }}
+              className={`w-full text-right px-4 py-3 rounded-xl flex items-center gap-2 ${
+                currentView === 'guide' ? 'bg-amber-50 text-amber-950 font-black' : 'text-slate-700'
+              }`}
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>{t('دليل الاستعمال')}</span>
             </button>
 
             {showStats && (

@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 /**
- * Welcome message for newly registered imams, sent once into their inbox on the platform
- * («إدارة منصة أئمة»), reminding them what makes a profile reach mosques: photo, recitation sample,
- * certificates, experience… The same text also goes once by e-mail (Resend, from alerts.aemmah.com, replies to
- * admin@aemmah.com) when the imam has an e-mail address. Run by .github/workflows/hourly-jobs.yml.
+ * Welcome message for new members, sent once into their inbox on the platform («إدارة منصة أئمة»):
+ *  - imams, when they create their imam profile: what makes a profile reach mosques (photo, recitation…);
+ *  - mosque accounts, when they register: how to find an imam and publish a need.
+ * Both link to the user guide (aemmah.com/#/guide/…). The same text also goes once by e-mail (Resend, from
+ * alerts.aemmah.com, replies to admin@aemmah.com) when there is an address. Run by .github/workflows/hourly-jobs.yml.
  *
- * Only imam profiles created on or after SINCE get it, each one once: the job keeps welcomes/{imamId}, and
- * how far it got in jobState/welcome-new-imams (no website user can read or write either collection).
+ * Only imam profiles / mosque accounts created on or after SINCE get it, each one once: the job keeps
+ * welcomes/{imamId} and welcomes/mosque-{uid} (an imam profile's id is its owner's uid; a mosque account can
+ * also have an imam profile, hence the prefix), and how far it got in jobState/welcome-new-imams and
+ * jobState/welcome-new-mosques (no website user can read or write either collection).
  *
  * Environment:
  *   ACCESS_TOKEN    OAuth token with the cloud-platform scope (the emulators accept "owner")
  *   PROJECT_ID      Firebase project id
  *   DATABASE_ID     Firestore database id
- *   SINCE           ISO date; imams created before it are skipped (default 2026-12-01)
+ *   SINCE           ISO date; imam profiles created before it are skipped (default 2026-12-01)
+ *   MOSQUES_SINCE   ISO date; mosque accounts created before it are skipped (default 2026-12-01)
  *   RESEND_API_KEY  Resend API key; without it the e-mails wait («pending») until it is set
  *   MAIL_FROM       default «منصة أئمة <contact@alerts.aemmah.com>»
  *   REPLY_TO        default admin@aemmah.com
@@ -26,6 +30,7 @@ const TOKEN = env.ACCESS_TOKEN;
 const PROJECT = env.PROJECT_ID;
 const DATABASE = env.DATABASE_ID || '(default)';
 const SINCE = env.SINCE || '2026-12-01';
+const MOSQUES_SINCE = env.MOSQUES_SINCE || '2026-12-01';
 const DRY = env.DRY_RUN === '1';
 const FS = (env.FIRESTORE_BASE || 'https://firestore.googleapis.com').replace(/\/$/, '');
 const RESEND_KEY = env.RESEND_API_KEY;
@@ -59,6 +64,8 @@ const get = (doc, k) => doc.fields?.[k]?.stringValue ?? '';
 /** Name without a leading «الشيخ» (the message adds it). */
 const shortName = (n) => (n || '').trim().replace(/^الشيخ\s+/, '');
 
+const GUIDE_URL = { imam: 'https://aemmah.com/#/guide/imam', mosque: 'https://aemmah.com/#/guide/mosque' };
+
 export const welcomeText = (name) =>
   `السلام عليكم ورحمة الله وبركاته، الشيخ ${shortName(name)} ✋
 
@@ -76,18 +83,38 @@ export const welcomeText = (name) =>
 ويمكنكم تحميل سيرتكم الذاتية صورةً جميلة ونشرها على وسائل التواصل الاجتماعي.
 وحين يكتمل عدد مهم من الأئمة سنطلق حملة إعلانية لتصل المنصة إلى أغلب المساجد بإذن الله.
 
+دليل استعمال المنصة خطوة بخطوة، مع أمثلة:
+${GUIDE_URL.imam}
+
+إدارة منصة أئمة — aemmah.com`;
+
+export const mosqueWelcomeText = (name) =>
+  `السلام عليكم ورحمة الله وبركاته${name.trim() ? `، ${name.trim()}` : ''} ✋
+
+أهلاً بكم في «منصة أئمة»، وجزاكم الله خيراً على تسجيلكم.
+
+المنصة تجمع لكم في مكان واحد أئمةً وقرّاء وخطباء بسيرهم ومؤهلاتهم وتلاواتهم، ومجاناً:
+• تصفّحوا «الأئمة المتاحون» وابحثوا حسب الرواية والتفرغ والبلد، واستمعوا لعيّنات التلاوة قبل الاختيار.
+• انشروا إعلان مسجدكم: نوع الحاجة (إمام راتب، تراويح، خطيب جمعة)، الرواية المطلوبة، الشروط، والسكن والمقابل إن وُجدا.
+• بعد أن تراجع الإدارة إعلانكم وتوافق عليه يصبح حسابكم موثّقاً، فتظهر لكم أرقام الأئمة وبريدهم.
+• تصلكم طلبات الأئمة في «طلبات الترشيح»، ويمكنكم مراسلتهم وتحديد موعد للمقابلة من داخل المنصة.
+
+دليل استعمال المنصة خطوة بخطوة، مع أمثلة:
+${GUIDE_URL.mosque}
+
+لأي سؤال يكفي الرد على هذه الرسالة.
+
 إدارة منصة أئمة — aemmah.com`;
 
 /**
- * Where the last run got to: jobState/welcome-new-imams.createdAt. Each run only reads imams from a day before
- * that point on, so a run with nothing new costs ~2 reads however many imams there are (the free Firestore plan
- * allows 50,000 reads a day for the whole site). createdAt comes from the imam's clock, hence the day of
- * overlap; welcomes/{imamId} keeps an imam from being welcomed twice.
+ * Where the last run got to: jobState/welcome-new-imams.createdAt (and …-mosques). Each run only reads what was
+ * created from a day before that point on, so a run with nothing new costs a few reads however many members
+ * there are (the free Firestore plan allows 50,000 reads a day for the whole site). createdAt comes from the
+ * member's clock, hence the day of overlap; welcomes/… keeps anyone from being welcomed twice.
  */
-const STATE = `${FS}/v1/${ROOT}/jobState/welcome-new-imams`;
 const OVERLAP_MS = 24 * 60 * 60 * 1000;
 
-// ---------- the same welcome by e-mail (once), through Resend ----------
+// ---------- e-mail (once), through Resend ----------
 
 const isEmail = (s) => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -95,28 +122,77 @@ const SITE_URL = 'https://aemmah.com/';
 /** The app icon, from the live site (e-mail clients don't show SVG or attached-by-path images). */
 const LOGO_URL = 'https://aemmah.com/icon-192.png';
 
+async function accountEmail(uid) {
+  const user = uid ? await api('GET', `${FS}/v1/${ROOT}/users/${uid}`) : null;
+  const u = user ? get(user, 'email').trim() : '';
+  return isEmail(u) ? u : '';
+}
+
 /** The contact e-mail of the imam's profile, else the e-mail of the account (none for phone sign-ins). */
 async function imamEmail(id, ownerUid) {
   const contact = await api('GET', `${FS}/v1/${ROOT}/imamContacts/${id}`);
   const c = contact ? get(contact, 'email').trim() : '';
   if (isEmail(c)) return c;
-  const user = ownerUid ? await api('GET', `${FS}/v1/${ROOT}/users/${ownerUid}`) : null;
-  const u = user ? get(user, 'email').trim() : '';
-  return isEmail(u) ? u : '';
+  return accountEmail(ownerUid);
 }
 
-/** welcomeText as HTML: «•» lines become a list, the others paragraphs. */
-export function welcomeHtml(name) {
+/** The e-mail of the mosque account, else the contact e-mail of one of its mosques. */
+async function mosqueEmail(uid) {
+  const u = await accountEmail(uid);
+  if (u) return u;
+  const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
+    structuredQuery: {
+      from: [{ collectionId: 'mosques' }],
+      where: { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: str(uid) } },
+      limit: 5,
+    },
+  });
+  for (const r of out || []) {
+    if (!r.document) continue;
+    const contact = await api('GET', `${FS}/v1/${ROOT}/mosqueContacts/${r.document.name.split('/').pop()}`);
+    const c = contact ? get(contact, 'email').trim() : '';
+    if (isEmail(c)) return c;
+  }
+  return '';
+}
+
+/** What differs between the imam and the mosque welcome. */
+const KINDS = {
+  imam: {
+    subject: 'أهلاً بكم في منصة أئمة: أكملوا ملفكم',
+    tagline: 'أهلاً بكم، أكملوا ملفكم',
+    text: welcomeText,
+    email: (id, owner) => imamEmail(id, owner),
+    why: 'وصلكم هذا البريد مرة واحدة لأنكم سجّلتم ملفكم كإمام في منصة أئمة.',
+    button: ['افتحوا منصة أئمة', SITE_URL],
+  },
+  mosque: {
+    subject: 'أهلاً بكم في منصة أئمة: كيف تجدون إماماً لمسجدكم',
+    tagline: 'أهلاً بكم، ابدأوا من هنا',
+    text: mosqueWelcomeText,
+    email: (id, owner) => mosqueEmail(owner),
+    why: 'وصلكم هذا البريد مرة واحدة لأنكم سجّلتم حساب مسجد في منصة أئمة.',
+    button: ['تصفّحوا الأئمة المتاحين', 'https://aemmah.com/#/imams'],
+  },
+};
+const kindOf = (w) => (get(w, 'kind') === 'mosque' ? 'mosque' : 'imam');
+
+/** The welcome text as HTML: «•» lines become a list, links become links, the others paragraphs. */
+export function welcomeHtml(name, kind = 'imam') {
+  const K = KINDS[kind];
   const blocks = [];
-  for (const line of welcomeText(name).split('\n')) {
+  const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#0e6b5c;font-weight:bold;">${u.replace(/^https:\/\//, '')}</a>`);
+  for (const line of K.text(name).split('\n')) {
     if (line.startsWith('•')) {
-      const li = `<li style="margin:6px 0;">${esc(line.slice(1).trim())}</li>`;
+      const li = `<li style="margin:6px 0;">${linkify(line.slice(1).trim())}</li>`;
       if (blocks.at(-1)?.startsWith('<ul')) blocks[blocks.length - 1] = blocks.at(-1).replace('</ul>', `${li}</ul>`);
       else blocks.push(`<ul style="margin:8px 0 14px;padding-right:22px;color:#153b38;">${li}</ul>`);
     } else if (line.trim()) {
-      blocks.push(`<p style="margin:0 0 12px;">${esc(line)}</p>`);
+      blocks.push(`<p style="margin:0 0 12px;">${linkify(line)}</p>`);
     }
   }
+  const btn = (label, href, primary) =>
+    `<a href="${href}" style="display:inline-block;margin:4px;padding:12px 24px;border-radius:10px;font-weight:bold;font-size:15px;text-decoration:none;${primary ? 'background:#c9a24e;color:#0c1d22;' : 'background:#e8f6f3;color:#0c2539;border:1px solid #bfe6dd;'}">${label}</a>`;
   return `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#effaf8;">
@@ -128,18 +204,18 @@ export function welcomeHtml(name) {
       <td style="vertical-align:middle;padding-left:14px;"><img src="${LOGO_URL}" width="56" height="56" alt="منصة أئمة" style="display:block;border:0;border-radius:12px;"></td>
       <td style="vertical-align:middle;text-align:right;">
         <div style="color:#e4c67f;font-size:22px;font-weight:bold;">منصة أئمة</div>
-        <div style="color:#d7f0eb;font-size:14px;margin-top:4px;">أهلاً بكم، أكملوا ملفكم</div>
+        <div style="color:#d7f0eb;font-size:14px;margin-top:4px;">${K.tagline}</div>
       </td>
     </tr></table>
   </td></tr>
   <tr><td style="padding:24px 28px 8px;color:#0c2539;font-size:15px;line-height:1.9;text-align:right;">
     ${blocks.join('\n    ')}
   </td></tr>
-  <tr><td align="center" style="padding:8px 28px 12px;">
-    <a href="${SITE_URL}" style="display:inline-block;padding:12px 28px;border-radius:10px;font-weight:bold;font-size:15px;text-decoration:none;background:#c9a24e;color:#0c1d22;">افتحوا منصة أئمة</a>
+  <tr><td align="center" style="padding:8px 20px 12px;">
+    ${btn(K.button[0], K.button[1], true)}${btn('دليل الاستعمال', GUIDE_URL[kind], false)}
   </td></tr>
   <tr><td style="padding:8px 28px 22px;color:#4fa89a;font-size:12px;line-height:1.7;text-align:center;">
-    وصلكم هذا البريد مرة واحدة لأنكم سجّلتم ملفكم كإمام في منصة أئمة.<br>للتواصل معنا يكفي الرد على هذا البريد.
+    ${K.why}<br>للتواصل معنا يكفي الرد على هذا البريد.
   </td></tr>
 </table>
 <div style="color:#4fa89a;font-size:11px;margin-top:12px;">aemmah.com</div>
@@ -148,7 +224,8 @@ export function welcomeHtml(name) {
 </body></html>`;
 }
 
-async function sendEmail(id, to, name) {
+async function sendEmail(id, to, name, kind) {
+  const K = KINDS[kind];
   const res = await fetch(`${RESEND}/emails`, {
     method: 'POST',
     // Same key for 24 h → Resend sends it only once, even if the job is retried before welcomes/{id} is updated.
@@ -157,9 +234,9 @@ async function sendEmail(id, to, name) {
       from: FROM,
       to: [to],
       reply_to: REPLY_TO,
-      subject: 'أهلاً بكم في منصة أئمة: أكملوا ملفكم',
-      html: welcomeHtml(name),
-      text: `${welcomeText(name)}\n\n${SITE_URL}`,
+      subject: K.subject,
+      html: welcomeHtml(name, kind),
+      text: `${K.text(name)}\n\n${SITE_URL}`,
     }),
   });
   const text = await res.text();
@@ -188,17 +265,18 @@ async function sendPendingEmails() {
   }
   for (const w of pending) {
     const id = w.name.split('/').pop();
+    const kind = kindOf(w);
     const mark = (o) =>
       api('PATCH', `${FS}/v1/${ROOT}/welcomes/${id}?${Object.keys(o).map((k) => `updateMask.fieldPaths=${k}`).join('&')}`, { fields: fields(o) });
     try {
-      const to = await imamEmail(id, get(w, 'ownerUid'));
+      const to = await KINDS[kind].email(id, get(w, 'ownerUid'));
       if (!to) {
         await mark({ email: 'none' }); // the e-mail was removed meanwhile
         continue;
       }
-      const emailId = await sendEmail(id, to, get(w, 'name'));
+      const emailId = await sendEmail(id, to, get(w, 'name'), kind);
       await mark({ email: 'sent', emailId, emailedAt: new Date().toISOString() });
-      console.log(`  e-mail → ${get(w, 'name')} (${id})`);
+      console.log(`  e-mail → ${get(w, 'name')} (${kind} ${id})`);
       emailed++;
     } catch (e) {
       // Stays «pending»: tried again on the next run.
@@ -209,29 +287,40 @@ async function sendPendingEmails() {
   return { emailed, failed };
 }
 
-async function main() {
+/**
+ * Welcomes, once each, the members created since the saved position:
+ *  imam    → imams/{uid} profiles (welcomed when the profile exists, it is what the message is about);
+ *  mosque  → users/{uid} accounts with role «mosque» (welcomed at registration, before they post anything).
+ */
+async function welcomeNew(kind) {
   const startedAt = new Date().toISOString();
+  const STATE = `${FS}/v1/${ROOT}/jobState/welcome-new-${kind}s`;
+  const since = kind === 'imam' ? SINCE : MOSQUES_SINCE;
   const state = await api('GET', STATE);
   const saved = state ? get(state, 'createdAt') : '';
   const dayBefore = saved ? new Date(Date.parse(saved) - OVERLAP_MS).toISOString() : '';
-  const from = dayBefore > SINCE ? dayBefore : SINCE;
+  const from = dayBefore > since ? dayBefore : since;
   const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
     structuredQuery: {
-      from: [{ collectionId: 'imams' }],
+      from: [{ collectionId: kind === 'imam' ? 'imams' : 'users' }],
       where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: str(from) } },
       orderBy: [{ field: { fieldPath: 'createdAt' } }],
     },
   });
-  const imams = (out || []).filter((r) => r.document).map((r) => r.document);
+  const docs = (out || []).filter((r) => r.document).map((r) => r.document);
   let sent = 0;
-  for (const d of imams) {
-    const id = d.name.split('/').pop();
-    const owner = get(d, 'ownerUid');
-    const name = get(d, 'name');
+  for (const d of docs) {
+    const docId = d.name.split('/').pop();
+    const id = kind === 'imam' ? docId : `mosque-${docId}`;
+    // Imam profiles carry their owner; mosque accounts are the user document itself (only role «mosque»;
+    // filtered here rather than in the query, which would need a composite index).
+    if (kind === 'mosque' && (get(d, 'role') !== 'mosque' || get(d, 'deletionRequestedAt'))) continue;
+    const owner = kind === 'imam' ? get(d, 'ownerUid') : docId;
+    const name = get(d, kind === 'imam' ? 'name' : 'displayName');
     if (!owner) continue;
     if (await api('GET', `${FS}/v1/${ROOT}/welcomes/${id}`)) continue; // already welcomed
-    const to = await imamEmail(id, owner);
-    console.log(`${DRY ? '[dry run] ' : ''}welcome → ${name} (${id})${to ? ' + e-mail' : ''}`);
+    const to = await KINDS[kind].email(id, owner);
+    console.log(`${DRY ? '[dry run] ' : ''}welcome ${kind} → ${name} (${id})${to ? ' + e-mail' : ''}`);
     if (DRY) continue;
     const now = new Date().toISOString();
     await api('POST', `${FS}/v1/${ROOT}/messages`, {
@@ -241,26 +330,33 @@ async function main() {
         senderType: 'admin',
         senderName: 'إدارة منصة أئمة',
         receiverUid: owner,
-        receiverType: 'imam',
+        receiverType: kind,
         receiverName: name,
-        subject: 'أهلاً بكم في منصة أئمة: أكملوا ملفكم',
-        content: welcomeText(name),
+        subject: KINDS[kind].subject,
+        content: KINDS[kind].text(name),
         sentAt: now,
         isRead: false,
         category: 'admin_alert',
-        relatedImamId: id,
+        ...(kind === 'imam' ? { relatedImamId: docId } : {}),
       }),
     });
-    await api('PATCH', `${FS}/v1/${ROOT}/welcomes/${id}`, { fields: fields({ sentAt: now, ownerUid: owner, name, email: to ? 'pending' : 'none' }) });
+    await api('PATCH', `${FS}/v1/${ROOT}/welcomes/${id}`, {
+      fields: fields({ kind, sentAt: now, ownerUid: owner, name, email: to ? 'pending' : 'none' }),
+    });
     sent++;
   }
   // Errors above stop the run before this point, so the position only moves when everyone was handled;
-  // never past now, in case an imam's clock is ahead.
-  const newest = imams.length ? get(imams[imams.length - 1], 'createdAt') : '';
+  // never past now, in case a member's clock is ahead.
+  const newest = docs.length ? get(docs[docs.length - 1], 'createdAt') : '';
   const next = newest < startedAt ? newest : startedAt;
   if (!DRY && next > saved) await api('PATCH', STATE, { fields: fields({ createdAt: next, updatedAt: startedAt }) });
+  return `${sent} ${kind} welcome(s) ${DRY ? 'would be ' : ''}sent (${docs.length} read since ${from})`;
+}
+
+async function main() {
+  const lines = [await welcomeNew('imam'), await welcomeNew('mosque')];
   const { emailed, failed } = await sendPendingEmails();
-  const line = `${sent} welcome message(s) ${DRY ? 'would be ' : ''}sent, ${emailed} by e-mail${failed ? `, ${failed} e-mail(s) failed` : ''}; ${imams.length} imam(s) read since ${from}.`;
+  const line = `${lines.join('; ')}; ${emailed} by e-mail${failed ? `, ${failed} e-mail(s) failed` : ''}.`;
   console.log(line);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import('node:fs');

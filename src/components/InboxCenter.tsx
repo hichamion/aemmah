@@ -16,6 +16,29 @@ import {
 } from 'lucide-react';
 import { t, locale } from '../i18n';
 
+/**
+ * Message text with its web addresses as links (e.g. the guide link in the welcome message). Links to this site
+ * open in the same tab; others in a new one. Plain text otherwise: nothing else is interpreted.
+ */
+function withLinks(text: string): React.ReactNode[] {
+  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const url = part.replace(/[.,،؛)]+$/, '');
+    const rest = part.slice(url.length);
+    const own = /^https:\/\/(www\.)?aemmah\.com\//.test(url);
+    return (
+      <React.Fragment key={i}>
+        <a href={own ? url.replace(/^https:\/\/(www\.)?aemmah\.com\//, import.meta.env.BASE_URL) : url}
+          {...(own ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
+          dir="ltr" className="underline decoration-1 underline-offset-2 font-bold text-emerald-700 break-all">
+          {url.replace(/^https?:\/\//, '')}
+        </a>
+        {rest}
+      </React.Fragment>
+    );
+  });
+}
+
 export interface InboxProps {
   currentUid: string;
   currentName: string;
@@ -502,7 +525,7 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
                         {showSubject && (
                           <p dir="auto" className={`font-black text-[13px] mb-0.5 ${mine ? 'text-amber-200' : 'text-emerald-900'}`}>{m.subject}</p>
                         )}
-                        <p dir="auto" className="whitespace-pre-line break-words">{m.content}</p>
+                        <p dir="auto" className="whitespace-pre-line break-words">{withLinks(m.content)}</p>
                         <div className={`mt-1.5 flex items-center justify-end gap-2 text-[11px] ${mine ? 'text-white/75' : 'text-slate-400'}`}>
                           <button
                             type="button"

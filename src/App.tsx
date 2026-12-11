@@ -73,14 +73,17 @@ import { TestimonialsHome, TestimonialsPage } from './components/Testimonials';
 import { SupportPage } from './components/SupportPage';
 import { NewsPage } from './components/NewsPage';
 import { newsById } from './data/news';
+import { WelcomeTour, shouldShowTour } from './components/WelcomeTour';
+import type { GuideTab } from './components/GuidePage';
 import { t } from './i18n';
 
 // Loaded on demand: the statistics page pulls in the charts library, and the admin panel is for admins only.
 const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })));
+const GuidePage = lazy(() => import('./components/GuidePage').then((m) => ({ default: m.GuidePage })));
 const AdminPanel = lazy(() => import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })));
 const CommunityPage = lazy(() => import('./components/community/CommunityPage').then((m) => ({ default: m.CommunityPage })));
 
-export type View = 'home' | 'dashboard' | 'imam' | 'mosque' | 'admin' | 'privacy' | 'terms' | 'contact' | 'support' | 'community' | 'about' | 'testimonials' | 'news';
+export type View = 'home' | 'dashboard' | 'imam' | 'mosque' | 'admin' | 'privacy' | 'terms' | 'contact' | 'support' | 'community' | 'about' | 'testimonials' | 'news' | 'guide';
 type ImamTab = 'manage' | 'mosque_ads' | 'applications' | 'inbox';
 type MosqueTab = 'browse' | 'manage_mosques' | 'applications' | 'inbox';
 
@@ -100,6 +103,7 @@ const VIEW_TO_HASH: Record<View, string> = {
   about: '#/about',
   testimonials: '#/testimonials',
   news: '#/news',
+  guide: '#/guide',
 };
 
 const VIEW_TITLES: Record<View, string> = {
@@ -116,10 +120,13 @@ const VIEW_TITLES: Record<View, string> = {
   about: 'من نحن | منصة أئمة',
   testimonials: 'ماذا قالوا عن منصة أئمة | منصة أئمة',
   news: 'أخبار الأئمة | منصة أئمة',
+  guide: 'دليل الاستعمال | منصة أئمة',
 };
 
-function parseHash(hash: string): { view: View; imamId?: string; mosqueId?: string; newsId?: string } {
+function parseHash(hash: string): { view: View; imamId?: string; mosqueId?: string; newsId?: string; guideTab?: GuideTab } {
   const h = hash || '#/';
+  const guideMatch = h.match(/^#\/guide(?:\/(imam|mosque|faq))?$/);
+  if (guideMatch) return { view: 'guide', guideTab: guideMatch[1] as GuideTab | undefined };
   const newsMatch = h.match(/^#\/news(?:\/([\w-]+))?$/);
   if (newsMatch) return { view: 'news', newsId: newsMatch[1] };
   const imamMatch = h.match(/^#\/imams\/([\w-]+)$/);
@@ -150,6 +157,7 @@ export default function App() {
   const [pendingImamLink, setPendingImamLink] = useState<string | undefined>(initial.imamId);
   const [pendingMosqueLink, setPendingMosqueLink] = useState<string | undefined>(initial.mosqueId);
   const [newsId, setNewsId] = useState<string | undefined>(initial.newsId);
+  const [guideTab, setGuideTab] = useState<GuideTab | undefined>(initial.guideTab);
   // `seq` changes on every request, so asking again for the same tab (e.g. the inbox button)
   // still switches the portal back to it after the user moved to another tab.
   const [imamPortalTab, setImamPortalTabState] = useState<{ tab: ImamTab; seq: number }>({ tab: 'mosque_ads', seq: 0 });
@@ -176,6 +184,7 @@ export default function App() {
       const parsed = parseHash(window.location.hash);
       setCurrentViewState(parsed.view);
       setNewsId(parsed.newsId);
+      setGuideTab(parsed.guideTab);
       if (parsed.view === 'news') requestAnimationFrame(() => scrollToTop(false));
       if (parsed.imamId) setPendingImamLink(parsed.imamId);
       if (parsed.mosqueId) setPendingMosqueLink(parsed.mosqueId);
@@ -209,6 +218,19 @@ export default function App() {
   // ------------------------------------------------------------------
   // Opening screen, once per session, when landing on the home page.
   const [showIntro, setShowIntro] = useState(shouldShowIntro);
+  // Welcome tour: once per account and browser, after signing in as an imam or a mosque.
+  const [tourFor, setTourFor] = useState<'imam' | 'mosque' | null>(null);
+  useEffect(() => {
+    if (!ready || (role !== 'imam' && role !== 'mosque') || !shouldShowTour(uid)) return;
+    const timer = window.setTimeout(() => setTourFor(role), 1200);
+    return () => window.clearTimeout(timer);
+  }, [ready, role, uid]);
+  const openGuide = useCallback((tab?: GuideTab) => {
+    const h = tab ? `#/guide/${tab}` : '#/guide';
+    setGuideTab(tab);
+    setCurrentViewState('guide');
+    if (window.location.hash !== h) window.location.hash = h;
+  }, []);
 
   const [toast, setToast] = useState<Toast>(null);
   const showToast = useCallback((msg: string, kind: 'success' | 'error' = 'success') => {
@@ -883,7 +905,7 @@ export default function App() {
             </div>
           }
         >
-        {data.loading && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials', 'news'].includes(currentView) ? (
+        {data.loading && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials', 'news', 'guide'].includes(currentView) ? (
           <div className="flex-1 flex items-center justify-center py-24 text-slate-500 text-sm gap-2">
             <Loader2 className="w-5 h-5 animate-spin" />
             <span>{t('جاري تحميل البيانات…')}</span>
@@ -916,6 +938,16 @@ export default function App() {
             {currentView === 'home' && <TestimonialsHome onOpenTestimonials={() => setCurrentView('testimonials')} />}
 
             {currentView === 'news' && <NewsPage newsId={newsId} onBack={() => setCurrentView('home')} />}
+
+            {currentView === 'guide' && (
+              <GuidePage
+                tab={guideTab ?? (role === 'mosque' ? 'mosque' : 'imam')}
+                onBack={() => setCurrentView('home')}
+                onOpenContact={() => setCurrentView('contact')}
+                onStartImam={handleOpenImamAdd}
+                onStartMosque={handleOpenMosqueAdd}
+              />
+            )}
 
             {currentView === 'about' && (
               <AboutPage
@@ -1062,6 +1094,7 @@ export default function App() {
         onOpenImamAdd={handleOpenImamAdd}
         onOpenMosqueAdd={handleOpenMosqueAdd}
         onOpenHowItWorks={goHowItWorks}
+        onOpenGuide={openGuide}
         onOpenContact={() => setCurrentView('contact')}
         onOpenAbout={() => setCurrentView('about')}
         onOpenTestimonials={() => setCurrentView('testimonials')}
@@ -1070,6 +1103,16 @@ export default function App() {
       />
 
       {showIntro && <Intro onDone={() => setShowIntro(false)} />}
+
+      {tourFor && !showIntro && !isAuthModalOpen && !authState.needsOnboarding && !profile?.deletionRequestedAt && uid && (
+        <WelcomeTour
+          uid={uid}
+          kind={tourFor}
+          onClose={() => setTourFor(null)}
+          onStart={tourFor === 'imam' ? handleOpenImamAdd : handleOpenMosqueAdd}
+          onOpenGuide={() => openGuide(tourFor)}
+        />
+      )}
 
       <StatsConsent onPrivacy={() => setCurrentView('privacy')} />
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} onPrivacy={() => setCurrentView('privacy')} onInstall={isInstalled() ? undefined : () => { setSettingsOpen(false); setInstallOpen(true); }} />
