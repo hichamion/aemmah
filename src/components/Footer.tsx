@@ -13,6 +13,7 @@ interface FooterProps {
   onOpenImamAdd: () => void;
   onOpenMosqueAdd: () => void;
   onOpenHowItWorks: () => void;
+  onOpenGuide: () => void;
   onOpenContact: () => void;
   onOpenAbout: () => void;
   onOpenTestimonials: () => void;
@@ -32,6 +33,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenImamAdd,
   onOpenMosqueAdd,
   onOpenHowItWorks,
+  onOpenGuide,
   onOpenContact,
   onOpenAbout,
   onOpenTestimonials,
@@ -97,6 +99,7 @@ export const Footer: React.FC<FooterProps> = ({
               <li><button onClick={onOpenAbout} className={linkClass}>{t('من نحن')}</button></li>
               <li><button onClick={onOpenTestimonials} className={linkClass}>{t('ماذا قالوا عن المنصة')}</button></li>
               <li><button onClick={onOpenHowItWorks} className={linkClass}>{t('كيف تعمل المنصة؟')}</button></li>
+              <li><button onClick={onOpenGuide} className={linkClass}>{t('دليل الاستعمال')}</button></li>
               <li><button onClick={onOpenContact} className={linkClass}>{t('راسل الإدارة / أرسل اقتراحاً')}</button></li>
               {onOpenSupport && (
                 <li><button onClick={onOpenSupport} className={linkClass}>{t('ادعم المنصة')}</button></li>

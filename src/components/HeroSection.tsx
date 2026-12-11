@@ -639,6 +639,10 @@ const HowItWorks: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) 
           </li>
         ))}
       </ol>
+      <div className="flex flex-wrap justify-center gap-3">
+        <a href="#/guide/imam" className="px-5 py-2.5 rounded-full bg-brass-300 hover:bg-brass-200 text-ink font-black text-sm">{t('دليل الأئمة خطوة بخطوة')}</a>
+        <a href="#/guide/mosque" className="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white ring-1 ring-white/25 font-black text-sm">{t('دليل المساجد خطوة بخطوة')}</a>
+      </div>
     </div>
 
     <div className="space-y-6 max-w-3xl mx-auto">

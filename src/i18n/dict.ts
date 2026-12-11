@@ -7765,7 +7765,7 @@ export const DICT: Record<string, Entry> = {
  "أكمل ملفك": {
   "en": "Complete your profile",
   "fr": "Complétez votre profil",
-  "de": "Profil vervollständigen",
+  "de": "Vervollständigen Sie Ihr Profil",
   "tr": "Profilinizi tamamlayın"
  },
  "أكمل ملفك ليصل إلى المساجد بأفضل صورة": {
@@ -7857,5 +7857,941 @@ export const DICT: Record<string, Entry> = {
   "fr": "La langue du pays compte beaucoup pour les mosquées en Europe.",
   "de": "Die Landessprache ist für Moscheen in Europa sehr wichtig.",
   "tr": "Ülkenin dili Avrupa'daki camiler için çok önemlidir."
+ },
+ "دليل الاستعمال": {
+  "en": "User guide",
+  "fr": "Guide d'utilisation",
+  "de": "Anleitung",
+  "tr": "Kullanım kılavuzu"
+ },
+ "دليل الاستعمال | منصة أئمة": {
+  "en": "User guide | Aemmah",
+  "fr": "Guide d'utilisation | Aemmah",
+  "de": "Anleitung | Aemmah",
+  "tr": "Kullanım kılavuzu | Aemmah"
+ },
+ "دليل الأئمة خطوة بخطوة": {
+  "en": "Imams' guide, step by step",
+  "fr": "Guide des imams, étape par étape",
+  "de": "Leitfaden für Imame, Schritt für Schritt",
+  "tr": "İmamlar için adım adım kılavuz"
+ },
+ "دليل المساجد خطوة بخطوة": {
+  "en": "Mosques' guide, step by step",
+  "fr": "Guide des mosquées, étape par étape",
+  "de": "Leitfaden für Moscheen, Schritt für Schritt",
+  "tr": "Camiler için adım adım kılavuz"
+ },
+ "أهلاً بك في منصة أئمة": {
+  "en": "Welcome to Aemmah",
+  "fr": "Bienvenue sur Aemmah",
+  "de": "Willkommen bei Aemmah",
+  "tr": "Aemmah'a hoş geldiniz"
+ },
+ "هنا تعرض علمك وتلاوتك ومؤهلاتك على مساجد أوروبا وجمعياتها، ومجاناً.": {
+  "en": "Here you present your knowledge, your recitation and your qualifications to the mosques and associations of Europe, free of charge.",
+  "fr": "Ici, vous présentez votre savoir, votre récitation et vos qualifications aux mosquées et associations d'Europe, gratuitement.",
+  "de": "Hier präsentieren Sie Ihr Wissen, Ihre Rezitation und Ihre Qualifikationen den Moscheen und Vereinen in Europa – kostenlos.",
+  "tr": "Burada bilginizi, kıraatinizi ve niteliklerinizi Avrupa'daki cami ve derneklere ücretsiz olarak sunarsınız."
+ },
+ "صورة، ونبذة، وشواهد، وحالة تفرغ: كلما اكتمل ملفك وثقت به المساجد أكثر. وتجد في حسابك قائمة بما ينقصه.": {
+  "en": "A photo, a short bio, certificates and your availability: the more complete your profile, the more mosques trust it. Your account shows a list of what is missing.",
+  "fr": "Une photo, une courte présentation, des certificats et votre disponibilité : plus votre profil est complet, plus les mosquées lui font confiance. Votre compte affiche la liste de ce qui manque.",
+  "de": "Foto, Kurzvorstellung, Zeugnisse und Verfügbarkeit: Je vollständiger Ihr Profil, desto mehr vertrauen ihm die Moscheen. In Ihrem Konto sehen Sie, was noch fehlt.",
+  "tr": "Fotoğraf, kısa tanıtım, belgeler ve müsaitlik durumu: Profiliniz ne kadar eksiksizse camiler ona o kadar güvenir. Hesabınızda eksiklerin listesini bulursunuz."
+ },
+ "سجّل عيّنة من تلاوتك": {
+  "en": "Record a sample of your recitation",
+  "fr": "Enregistrez un extrait de votre récitation",
+  "de": "Nehmen Sie eine Rezitationsprobe auf",
+  "tr": "Kıraatinizden bir örnek kaydedin"
+ },
+ "دقيقة من تلاوتك تسجّلها بهاتفك، فتسمع المساجد صوتك قبل أن تلقاك.": {
+  "en": "One minute of recitation recorded with your phone lets mosques hear your voice before they meet you.",
+  "fr": "Une minute de récitation enregistrée avec votre téléphone permet aux mosquées d'entendre votre voix avant de vous rencontrer.",
+  "de": "Eine Minute Rezitation, mit dem Handy aufgenommen – so hören die Moscheen Ihre Stimme, bevor sie Sie treffen.",
+  "tr": "Telefonunuzla kaydedeceğiniz bir dakikalık kıraat, camilerin sizinle tanışmadan önce sesinizi duymasını sağlar."
+ },
+ "تقدّم إلى إعلانات المساجد": {
+  "en": "Apply to mosque listings",
+  "fr": "Postulez aux annonces des mosquées",
+  "de": "Bewerben Sie sich auf Moschee-Anzeigen",
+  "tr": "Cami ilanlarına başvurun"
+ },
+ "تصفّح ما تحتاجه المساجد، وتقدّم برسالة قصيرة، وتابع الردود في علبة رسائلك.": {
+  "en": "Browse what mosques need, apply with a short message and follow the replies in your inbox.",
+  "fr": "Parcourez les besoins des mosquées, postulez avec un court message et suivez les réponses dans votre messagerie.",
+  "de": "Sehen Sie, was Moscheen suchen, bewerben Sie sich mit einer kurzen Nachricht und verfolgen Sie die Antworten in Ihrem Postfach.",
+  "tr": "Camilerin ihtiyaçlarına göz atın, kısa bir mesajla başvurun ve yanıtları gelen kutunuzdan takip edin."
+ },
+ "أهلاً بكم في منصة أئمة": {
+  "en": "Welcome to Aemmah",
+  "fr": "Bienvenue sur Aemmah",
+  "de": "Willkommen bei Aemmah",
+  "tr": "Aemmah'a hoş geldiniz"
+ },
+ "أئمة وقرّاء وخطباء بسيرهم ومؤهلاتهم وتلاواتهم في مكان واحد، ومجاناً.": {
+  "en": "Imams, reciters and preachers with their CVs, qualifications and recitations in one place, free of charge.",
+  "fr": "Des imams, récitateurs et prédicateurs avec leurs CV, qualifications et récitations, au même endroit et gratuitement.",
+  "de": "Imame, Rezitatoren und Prediger mit Lebenslauf, Qualifikationen und Rezitationen an einem Ort – kostenlos.",
+  "tr": "İmamlar, kurrâlar ve hatipler; özgeçmişleri, nitelikleri ve kıraatleriyle tek bir yerde, ücretsiz."
+ },
+ "انشروا إعلان مسجدكم": {
+  "en": "Publish your mosque's listing",
+  "fr": "Publiez l'annonce de votre mosquée",
+  "de": "Veröffentlichen Sie die Anzeige Ihrer Moschee",
+  "tr": "Caminizin ilanını yayınlayın"
+ },
+ "نوع الحاجة، والرواية، والشروط، والسكن والمقابل… ليتقدّم إليكم الأئمة المناسبون.": {
+  "en": "The type of need, the riwaya, the requirements, housing and pay… so that the right imams apply.",
+  "fr": "Le type de besoin, la riwaya, les conditions, le logement et la rémunération… pour que les bons imams postulent.",
+  "de": "Art des Bedarfs, Riwaya, Anforderungen, Unterkunft und Vergütung … damit sich die passenden Imame bewerben.",
+  "tr": "İhtiyaç türü, rivayet, şartlar, konaklama ve ücret… böylece uygun imamlar size başvurur."
+ },
+ "استمعوا قبل أن تختاروا": {
+  "en": "Listen before you choose",
+  "fr": "Écoutez avant de choisir",
+  "de": "Hören Sie zu, bevor Sie wählen",
+  "tr": "Seçmeden önce dinleyin"
+ },
+ "افتحوا ملف الإمام، واطّلعوا على مؤهلاته وخبراته، واستمعوا لعيّنة تلاوته.": {
+  "en": "Open the imam's profile, review his qualifications and experience, and listen to his recitation sample.",
+  "fr": "Ouvrez le profil de l'imam, consultez ses qualifications et son expérience, et écoutez son extrait de récitation.",
+  "de": "Öffnen Sie das Profil des Imams, sehen Sie sich Qualifikationen und Erfahrung an und hören Sie seine Rezitationsprobe.",
+  "tr": "İmamın profilini açın, niteliklerini ve tecrübesini inceleyin, kıraat örneğini dinleyin."
+ },
+ "تابعوا الطلبات وتواصلوا": {
+  "en": "Follow applications and get in touch",
+  "fr": "Suivez les candidatures et prenez contact",
+  "de": "Bewerbungen verfolgen und Kontakt aufnehmen",
+  "tr": "Başvuruları takip edin ve iletişime geçin"
+ },
+ "طلبات الأئمة تصلكم في «طلبات الترشيح»، ومنها تحددون موعداً للتواصل أو المقابلة.": {
+  "en": "Imams' applications arrive under “Applications”, where you can set a time for a call or an interview.",
+  "fr": "Les candidatures des imams arrivent dans « Candidatures », d'où vous fixez un rendez-vous d'échange ou d'entretien.",
+  "de": "Die Bewerbungen der Imame kommen unter „Bewerbungen“ an; dort vereinbaren Sie einen Termin für Kontakt oder Gespräch.",
+  "tr": "İmamların başvuruları “Başvurular” bölümüne gelir; buradan görüşme ya da mülakat zamanı belirlersiniz."
+ },
+ "تخطَّ": {
+  "en": "Skip",
+  "fr": "Passer",
+  "de": "Überspringen",
+  "tr": "Atla"
+ },
+ "الخطوة {n} من {total}": {
+  "en": "Step {n} of {total}",
+  "fr": "Étape {n} sur {total}",
+  "de": "Schritt {n} von {total}",
+  "tr": "Adım {n} / {total}"
+ },
+ "أكمل ملفي الآن": {
+  "en": "Complete my profile now",
+  "fr": "Compléter mon profil maintenant",
+  "de": "Mein Profil jetzt vervollständigen",
+  "tr": "Profilimi şimdi tamamla"
+ },
+ "انشر إعلان مسجدي": {
+  "en": "Publish my mosque's listing",
+  "fr": "Publier l'annonce de ma mosquée",
+  "de": "Anzeige meiner Moschee veröffentlichen",
+  "tr": "Camimin ilanını yayınla"
+ },
+ "دليل الاستعمال خطوة بخطوة": {
+  "en": "Step-by-step user guide",
+  "fr": "Guide d'utilisation étape par étape",
+  "de": "Anleitung Schritt für Schritt",
+  "tr": "Adım adım kullanım kılavuzu"
+ },
+ "السابق": {
+  "en": "Back",
+  "fr": "Précédent",
+  "de": "Zurück",
+  "tr": "Geri"
+ },
+ "التالي": {
+  "en": "Next",
+  "fr": "Suivant",
+  "de": "Weiter",
+  "tr": "İleri"
+ },
+ "نصيحة": {
+  "en": "Tip",
+  "fr": "Conseil",
+  "de": "Tipp",
+  "tr": "İpucu"
+ },
+ "مثال": {
+  "en": "Example",
+  "fr": "Exemple",
+  "de": "Beispiel",
+  "tr": "Örnek"
+ },
+ "كيف تستعمل منصة أئمة، خطوة بخطوة": {
+  "en": "How to use Aemmah, step by step",
+  "fr": "Comment utiliser Aemmah, étape par étape",
+  "de": "So nutzen Sie Aemmah, Schritt für Schritt",
+  "tr": "Aemmah adım adım nasıl kullanılır"
+ },
+ "اختر ما يناسبك: دليل الأئمة والقرّاء، أو دليل المساجد والجمعيات. لكل خطوة شرح وصورة، ومثال حين يفيد.": {
+  "en": "Choose your guide: for imams and reciters, or for mosques and associations. Each step has an explanation, a picture and, where useful, an example.",
+  "fr": "Choisissez votre guide : imams et récitateurs, ou mosquées et associations. Chaque étape a une explication, une image et, si utile, un exemple.",
+  "de": "Wählen Sie Ihren Leitfaden: für Imame und Rezitatoren oder für Moscheen und Vereine. Jeder Schritt mit Erklärung, Bild und – wo sinnvoll – Beispiel.",
+  "tr": "Size uygun kılavuzu seçin: imamlar ve kurrâlar ya da camiler ve dernekler. Her adımda açıklama, görsel ve gerektiğinde örnek var."
+ },
+ "محتويات الدليل": {
+  "en": "Contents of the guide",
+  "fr": "Sommaire du guide",
+  "de": "Inhalt des Leitfadens",
+  "tr": "Kılavuzun içeriği"
+ },
+ "الصور من الواجهة العربية، والأسماء والمساجد فيها افتراضية للتوضيح.": {
+  "en": "Pictures are from the Arabic interface; the names and mosques in them are fictional, for illustration.",
+  "fr": "Les images viennent de l'interface arabe ; les noms et mosquées y sont fictifs, à titre d'illustration.",
+  "de": "Die Bilder stammen aus der arabischen Oberfläche; Namen und Moscheen darin sind zur Veranschaulichung erfunden.",
+  "tr": "Görseller Arapça arayüzden alınmıştır; içindeki isimler ve camiler örnek amaçlı hayalîdir."
+ },
+ "أنشئ ملفك الآن": {
+  "en": "Create your profile now",
+  "fr": "Créez votre profil maintenant",
+  "de": "Erstellen Sie jetzt Ihr Profil",
+  "tr": "Profilinizi şimdi oluşturun"
+ },
+ "لم تجد جواب سؤالك؟ راسل الإدارة ويصلك الرد في علبة رسائلك.": {
+  "en": "Didn't find your answer? Write to the administration and the reply will reach your inbox.",
+  "fr": "Vous n'avez pas trouvé de réponse ? Écrivez à l'administration, la réponse arrivera dans votre messagerie.",
+  "de": "Keine Antwort gefunden? Schreiben Sie der Verwaltung – die Antwort kommt in Ihr Postfach.",
+  "tr": "Sorunuzun cevabını bulamadınız mı? Yönetime yazın, yanıt gelen kutunuza gelsin."
+ },
+ "لماذا لا يظهر ملفي أو إعلاني بعد؟": {
+  "en": "Why isn't my profile or listing visible yet?",
+  "fr": "Pourquoi mon profil ou mon annonce n'apparaît-il pas encore ?",
+  "de": "Warum ist mein Profil oder meine Anzeige noch nicht sichtbar?",
+  "tr": "Profilim veya ilanım neden henüz görünmüyor?"
+ },
+ "لأن الإدارة تراجع كل ملف وإعلان قبل نشره، حفاظاً على جودة المنصة وثقة مستعمليها. تابع حالته في «حسابي»، وإن تأخّر فراسل الإدارة.": {
+  "en": "Because the administration reviews every profile and listing before publishing it, to keep the platform reliable. Check its status in “Account”, and write to the administration if it takes long.",
+  "fr": "Parce que l'administration vérifie chaque profil et annonce avant publication, pour préserver la qualité et la confiance. Suivez son statut dans « Compte » et écrivez à l'administration si cela tarde.",
+  "de": "Weil die Verwaltung jedes Profil und jede Anzeige vor der Veröffentlichung prüft, um Qualität und Vertrauen zu sichern. Den Status sehen Sie unter „Konto“; dauert es lange, schreiben Sie der Verwaltung.",
+  "tr": "Çünkü yönetim, platformun kalitesini ve güvenilirliğini korumak için her profili ve ilanı yayından önce inceler. Durumunu “Hesabım”dan takip edin; gecikirse yönetime yazın."
+ },
+ "من يرى رقم هاتفي وبريدي؟": {
+  "en": "Who can see my phone number and e-mail?",
+  "fr": "Qui voit mon numéro et mon e-mail ?",
+  "de": "Wer sieht meine Telefonnummer und E-Mail?",
+  "tr": "Telefon numaramı ve e-postamı kim görebilir?"
+ },
+ "بيانات تواصل الإمام لا تراها إلا المساجد التي وثّقتها الإدارة. وبيانات تواصل المسجد لا يراها إلا الأئمة الذين وافقت الإدارة على ملفاتهم. ولا يرى الزوار أياً منها.": {
+  "en": "An imam's contact details are only visible to mosques verified by the administration. A mosque's contact details are only visible to imams whose profile the administration approved. Visitors see neither.",
+  "fr": "Les coordonnées d'un imam ne sont visibles que par les mosquées vérifiées par l'administration. Celles d'une mosquée, que par les imams dont le profil a été approuvé. Les visiteurs ne voient ni les unes ni les autres.",
+  "de": "Kontaktdaten eines Imams sehen nur von der Verwaltung verifizierte Moscheen. Kontaktdaten einer Moschee sehen nur Imame, deren Profil freigegeben wurde. Besucher sehen keines von beiden.",
+  "tr": "İmamın iletişim bilgilerini yalnızca yönetimin doğruladığı camiler görür. Caminin iletişim bilgilerini yalnızca profili onaylanmış imamlar görür. Ziyaretçiler hiçbirini göremez."
+ },
+ "هل المنصة مجانية؟": {
+  "en": "Is the platform free?",
+  "fr": "La plateforme est-elle gratuite ?",
+  "de": "Ist die Plattform kostenlos?",
+  "tr": "Platform ücretsiz mi?"
+ },
+ "نعم، التسجيل ونشر الملفات والإعلانات والتواصل مجاني للأئمة والمساجد.": {
+  "en": "Yes: signing up, publishing profiles and listings, and getting in touch are free for imams and mosques.",
+  "fr": "Oui : l'inscription, la publication des profils et annonces et la mise en contact sont gratuites pour les imams et les mosquées.",
+  "de": "Ja: Registrierung, Profile, Anzeigen und Kontaktaufnahme sind für Imame und Moscheen kostenlos.",
+  "tr": "Evet; kayıt, profil ve ilan yayınlama ve iletişim, imamlar ve camiler için ücretsizdir."
+ },
+ "هل تساعد المنصة في التأشيرة أو العقد؟": {
+  "en": "Does the platform help with the visa or the contract?",
+  "fr": "La plateforme aide-t-elle pour le visa ou le contrat ?",
+  "de": "Hilft die Plattform beim Visum oder Vertrag?",
+  "tr": "Platform vize veya sözleşme konusunda yardım ediyor mu?"
+ },
+ "لا. المنصة بوابة تواصل بين الأئمة والمساجد، وليست وكالة توظيف ولا جهة هجرة؛ والاتفاق والإجراءات الرسمية مسؤولية الطرفين.": {
+  "en": "No. The platform connects imams and mosques; it is not a recruitment agency or an immigration service. Agreements and official procedures are the responsibility of both parties.",
+  "fr": "Non. La plateforme met en relation imams et mosquées ; ce n'est ni une agence de recrutement ni un service d'immigration. L'accord et les démarches officielles relèvent des deux parties.",
+  "de": "Nein. Die Plattform verbindet Imame und Moscheen; sie ist weder Personalvermittlung noch Einwanderungsstelle. Vereinbarungen und Behördengänge liegen bei beiden Seiten.",
+  "tr": "Hayır. Platform imamlarla camileri buluşturur; bir istihdam ajansı ya da göç kurumu değildir. Anlaşma ve resmî işlemler iki tarafın sorumluluğundadır."
+ },
+ "كيف أغيّر لغة الموقع؟": {
+  "en": "How do I change the site's language?",
+  "fr": "Comment changer la langue du site ?",
+  "de": "Wie ändere ich die Sprache der Seite?",
+  "tr": "Sitenin dilini nasıl değiştiririm?"
+ },
+ "من زر اللغة أعلى الصفحة (أو من القائمة على الهاتف): العربية، الإنجليزية، الفرنسية، الألمانية، التركية.": {
+  "en": "With the language button at the top of the page (or in the menu on a phone): Arabic, English, French, German, Turkish.",
+  "fr": "Avec le bouton de langue en haut de la page (ou dans le menu sur téléphone) : arabe, anglais, français, allemand, turc.",
+  "de": "Über die Sprachschaltfläche oben auf der Seite (oder im Menü auf dem Handy): Arabisch, Englisch, Französisch, Deutsch, Türkisch.",
+  "tr": "Sayfanın üstündeki dil düğmesinden (telefonda menüden): Arapça, İngilizce, Fransızca, Almanca, Türkçe."
+ },
+ "هل يمكنني تثبيت المنصة كتطبيق على هاتفي؟": {
+  "en": "Can I install the platform as an app on my phone?",
+  "fr": "Puis-je installer la plateforme comme application sur mon téléphone ?",
+  "de": "Kann ich die Plattform als App auf meinem Handy installieren?",
+  "tr": "Platformu telefonuma uygulama olarak yükleyebilir miyim?"
+ },
+ "نعم، من القائمة اختر «ثبّت التطبيق على هاتفك» واتبع الخطوات.": {
+  "en": "Yes: in the menu choose “Install the app on your phone” and follow the steps.",
+  "fr": "Oui : dans le menu, choisissez « Installer l'application » et suivez les étapes.",
+  "de": "Ja: Wählen Sie im Menü „App auf dem Handy installieren“ und folgen Sie den Schritten.",
+  "tr": "Evet; menüden “Uygulamayı telefonuna yükle”i seçin ve adımları izleyin."
+ },
+ "كيف أحذف حسابي؟": {
+  "en": "How do I delete my account?",
+  "fr": "Comment supprimer mon compte ?",
+  "de": "Wie lösche ich mein Konto?",
+  "tr": "Hesabımı nasıl silerim?"
+ },
+ "من «حسابي» اختر «حذف حسابي وبياناتي». يمكنك استرجاعه خلال أسبوع، ثم يُحذف نهائياً.": {
+  "en": "In “Account” choose “Delete my account and data”. You can restore it within a week; after that it is deleted for good.",
+  "fr": "Dans « Compte », choisissez « Supprimer mon compte et mes données ». Vous pouvez le restaurer pendant une semaine ; ensuite il est supprimé définitivement.",
+  "de": "Wählen Sie unter „Konto“ „Konto und Daten löschen“. Eine Woche lang können Sie es wiederherstellen, danach wird es endgültig gelöscht.",
+  "tr": "“Hesabım”dan “Hesabımı ve verilerimi sil”i seçin. Bir hafta içinde geri alabilirsiniz; sonra kalıcı olarak silinir."
+ },
+ "واجهتني مشكلة أو لدي اقتراح": {
+  "en": "I have a problem or a suggestion",
+  "fr": "J'ai un problème ou une suggestion",
+  "de": "Ich habe ein Problem oder einen Vorschlag",
+  "tr": "Bir sorunum ya da önerim var"
+ },
+ "اضغط «مراسلة الإدارة» من حسابك أو من أسفل الصفحة، ويصلك الرد في علبة رسائلك.": {
+  "en": "Press “Contact the team” in your account or at the bottom of the page; the reply will reach your inbox.",
+  "fr": "Appuyez sur « Contacter l'équipe » depuis votre compte ou en bas de page ; la réponse arrivera dans votre messagerie.",
+  "de": "Tippen Sie in Ihrem Konto oder unten auf der Seite auf „Team kontaktieren“; die Antwort kommt in Ihr Postfach.",
+  "tr": "Hesabınızdan veya sayfanın altından “Yönetime yaz”a basın; yanıt gelen kutunuza gelir."
+ },
+ "اضغط «تسجيل الدخول» أعلى الصفحة، وادخل بحساب Google أو بالبريد الإلكتروني أو برقم الهاتف، ثم اختر «أنا إمام / قارئ».": {
+  "en": "Press “Sign in” at the top of the page, sign in with Google, e-mail or your phone number, then choose “I am an imam / reciter”.",
+  "fr": "Appuyez sur « Connexion » en haut de la page, connectez-vous avec Google, par e-mail ou par téléphone, puis choisissez « Je suis imam / récitant ».",
+  "de": "Tippen Sie oben auf „Anmelden“, melden Sie sich mit Google, E-Mail oder Telefonnummer an und wählen Sie „Ich bin Imam / Rezitator“.",
+  "tr": "Sayfanın üstündeki “Giriş yap”a basın, Google, e-posta veya telefon numarasıyla giriş yapın, ardından “İmam / kurrayım”ı seçin."
+ },
+ "الاسم الذي تكتبه هنا يظهر في حسابك ورسائلك.": {
+  "en": "The name you enter here appears in your account and your messages.",
+  "fr": "Le nom saisi ici apparaît dans votre compte et vos messages.",
+  "de": "Der hier eingegebene Name erscheint in Ihrem Konto und Ihren Nachrichten.",
+  "tr": "Buraya yazdığınız isim hesabınızda ve mesajlarınızda görünür."
+ },
+ "نوع الحساب (إمام أو مسجد) لا يمكن تغييره لاحقاً، فاختره بعناية.": {
+  "en": "The account type (imam or mosque) cannot be changed later, so choose carefully.",
+  "fr": "Le type de compte (imam ou mosquée) ne peut pas être modifié ensuite : choisissez avec soin.",
+  "de": "Die Kontoart (Imam oder Moschee) lässt sich später nicht ändern – wählen Sie sorgfältig.",
+  "tr": "Hesap türü (imam veya cami) sonradan değiştirilemez; dikkatle seçin."
+ },
+ "التسجيل والاستعمال مجانيان بالكامل.": {
+  "en": "Signing up and using the platform are completely free.",
+  "fr": "L'inscription et l'utilisation sont entièrement gratuites.",
+  "de": "Registrierung und Nutzung sind völlig kostenlos.",
+  "tr": "Kayıt ve kullanım tamamen ücretsizdir."
+ },
+ "إنشاء ملفك كإمام": {
+  "en": "Creating your imam profile",
+  "fr": "Créer votre profil d'imam",
+  "de": "Ihr Imam-Profil erstellen",
+  "tr": "İmam profilinizi oluşturma"
+ },
+ "من «حسابي ← ملفي الشخصي كإمام» اضغط «إنشاء ملفي ونشره». يفتح نموذج من عدة أقسام نشرحها في الخطوات التالية.": {
+  "en": "In “Account → My imam profile” press “Create and publish my profile”. A form with several sections opens; the next steps explain them.",
+  "fr": "Dans « Compte → Mon profil d'imam », appuyez sur « Créer et publier mon profil ». Un formulaire en plusieurs sections s'ouvre ; les étapes suivantes les expliquent.",
+  "de": "Unter „Konto → Mein Imam-Profil“ tippen Sie auf „Profil erstellen und veröffentlichen“. Es öffnet sich ein Formular mit mehreren Abschnitten, die die nächsten Schritte erklären.",
+  "tr": "“Hesabım → İmam profilim”de “Profilimi oluştur ve yayınla”ya basın. Birkaç bölümlük bir form açılır; sonraki adımlar bunları açıklar."
+ },
+ "الحقول التي عليها نجمة (*) إلزامية، والباقي اختياري لكنه يقوّي ملفك.": {
+  "en": "Fields marked with an asterisk (*) are required; the others are optional but make your profile stronger.",
+  "fr": "Les champs marqués d'un astérisque (*) sont obligatoires ; les autres sont facultatifs mais renforcent votre profil.",
+  "de": "Mit Sternchen (*) markierte Felder sind Pflicht; die übrigen sind freiwillig, stärken aber Ihr Profil.",
+  "tr": "Yıldızlı (*) alanlar zorunludur; diğerleri isteğe bağlıdır ama profilinizi güçlendirir."
+ },
+ "املأ ما تستطيع الآن، ويمكنك التعديل في أي وقت من «تعديل بيانات ملفي».": {
+  "en": "Fill in what you can now; you can edit it any time with “Edit my profile details”.",
+  "fr": "Remplissez ce que vous pouvez maintenant ; vous pourrez modifier à tout moment avec « Modifier mon profil ».",
+  "de": "Füllen Sie jetzt aus, was Sie können; über „Profildaten bearbeiten“ ändern Sie es jederzeit.",
+  "tr": "Şimdi doldurabildiğinizi doldurun; “Profil bilgilerimi düzenle” ile istediğiniz zaman değiştirebilirsiniz."
+ },
+ "المعلومات الشخصية والإقامة": {
+  "en": "Personal details and residence",
+  "fr": "Informations personnelles et résidence",
+  "de": "Persönliche Angaben und Wohnort",
+  "tr": "Kişisel bilgiler ve ikamet"
+ },
+ "اكتب اسمك كما تحب أن تراه المساجد، وعمرك وجنسيتك ومكان إقامتك الحالي.": {
+  "en": "Write your name as you want mosques to see it, your age, nationality and where you currently live.",
+  "fr": "Indiquez votre nom tel que vous souhaitez que les mosquées le voient, votre âge, votre nationalité et votre lieu de résidence actuel.",
+  "de": "Geben Sie Ihren Namen so ein, wie Moscheen ihn sehen sollen, sowie Alter, Staatsangehörigkeit und aktuellen Wohnort.",
+  "tr": "Adınızı camilerin görmesini istediğiniz şekilde, yaşınızı, uyruğunuzu ve şu anki ikamet yerinizi yazın."
+ },
+ "مكان الإقامة: المدينة ثم البلد.": {
+  "en": "Place of residence: city, then country.",
+  "fr": "Lieu de résidence : ville, puis pays.",
+  "de": "Wohnort: Stadt, dann Land.",
+  "tr": "İkamet yeri: önce şehir, sonra ülke."
+ },
+ "حدّد هل أنت مقيم في أوروبا، وهل لديك تأشيرة شنغن أو إقامة أوروبية، فهذا أول ما تسأل عنه المساجد.": {
+  "en": "Say whether you live in Europe and whether you hold a Schengen visa or a European residence permit: it is the first thing mosques ask.",
+  "fr": "Précisez si vous résidez en Europe et si vous avez un visa Schengen ou un titre de séjour européen : c'est la première question des mosquées.",
+  "de": "Geben Sie an, ob Sie in Europa leben und ein Schengen-Visum oder eine europäische Aufenthaltserlaubnis haben – das fragen Moscheen als Erstes.",
+  "tr": "Avrupa'da yaşayıp yaşamadığınızı ve Schengen vizeniz ya da Avrupa oturum izniniz olup olmadığını belirtin; camilerin ilk sorduğu budur."
+ },
+ "إن كانت لديك تأشيرة فاذكر نوعها وتاريخ انتهائها في «توضيح حالة التأشيرة».": {
+  "en": "If you have a visa, give its type and expiry date in the visa details field.",
+  "fr": "Si vous avez un visa, indiquez son type et sa date d'expiration dans les précisions sur le visa.",
+  "de": "Wenn Sie ein Visum haben, nennen Sie Art und Ablaufdatum bei den Angaben zum Visum.",
+  "tr": "Vizeniz varsa türünü ve bitiş tarihini vize açıklaması alanına yazın."
+ },
+ "الاسم: الشيخ عبد الرحمن الأنصاري — الإقامة: كولونيا، ألمانيا — التأشيرة: تأشيرة شنغن صالحة حتى مارس 2027": {
+  "en": "Name: Sheikh Abdurrahman Al-Ansari — Residence: Cologne, Germany — Visa: Schengen visa valid until March 2027",
+  "fr": "Nom : Cheikh Abderrahmane Al-Ansari — Résidence : Cologne, Allemagne — Visa : visa Schengen valable jusqu'en mars 2027",
+  "de": "Name: Scheich Abdurrahman al-Ansari — Wohnort: Köln, Deutschland — Visum: Schengen-Visum gültig bis März 2027",
+  "tr": "Ad: Şeyh Abdurrahman el-Ensârî — İkamet: Köln, Almanya — Vize: Mart 2027'ye kadar geçerli Schengen vizesi"
+ },
+ "حالة التفرغ والصفة": {
+  "en": "Availability and role",
+  "fr": "Disponibilité et fonction",
+  "de": "Verfügbarkeit und Funktion",
+  "tr": "Müsaitlik ve görev"
+ },
+ "أخبر المساجد متى تكون متاحاً، وبأي صفة تخدم المسجد.": {
+  "en": "Tell mosques when you are available and in which role you serve.",
+  "fr": "Indiquez aux mosquées quand vous êtes disponible et à quel titre vous servez.",
+  "de": "Teilen Sie den Moscheen mit, wann Sie verfügbar sind und in welcher Funktion Sie dienen.",
+  "tr": "Camilere ne zaman müsait olduğunuzu ve hangi görevde hizmet ettiğinizi bildirin."
+ },
+ "«متاح حالياً»: للإمامة الدائمة أو لرمضان.": {
+  "en": "“Available now”: for a permanent post or for Ramadan.",
+  "fr": "« Disponible maintenant » : pour un poste permanent ou pour le Ramadan.",
+  "de": "„Jetzt verfügbar“: für eine feste Stelle oder für Ramadan.",
+  "tr": "“Şu an müsait”: daimi görev veya Ramazan için."
+ },
+ "«متاح لرمضان فقط»: إن كنت تبحث عن صلاة التراويح وحدها.": {
+  "en": "“Ramadan only”: if you are looking for Tarawih prayers only.",
+  "fr": "« Ramadan uniquement » : si vous cherchez seulement la prière de Tarawih.",
+  "de": "„Nur für Ramadan“: wenn Sie nur das Tarawih-Gebet suchen.",
+  "tr": "“Yalnızca Ramazan”: sadece teravih namazı arıyorsanız."
+ },
+ "«ملتزم في رمضان، ومتاح للتعاقد بعده»: إن كنت مرتبطاً هذا الرمضان.": {
+  "en": "“Committed in Ramadan, available for a contract afterwards”: if you are already engaged this Ramadan.",
+  "fr": "« Engagé pendant le Ramadan, disponible pour un contrat ensuite » : si vous êtes déjà engagé ce Ramadan.",
+  "de": "„Im Ramadan gebunden, danach für einen Vertrag verfügbar“: wenn Sie diesen Ramadan schon gebunden sind.",
+  "tr": "“Ramazan'da görevli, sonrasında sözleşmeye müsait”: bu Ramazan zaten bir göreviniz varsa."
+ },
+ "الصفة: إمام وخطيب، أو خطيب فقط، أو محفّظ… ويمكن اختيار أكثر من صفة.": {
+  "en": "Role: imam and preacher, preacher only, Quran teacher… You can choose more than one.",
+  "fr": "Fonction : imam et prédicateur, prédicateur seulement, enseignant du Coran… Vous pouvez en choisir plusieurs.",
+  "de": "Funktion: Imam und Prediger, nur Prediger, Koranlehrer … Mehrfachauswahl ist möglich.",
+  "tr": "Görev: imam-hatip, yalnızca hatip, hafızlık hocası… Birden fazla seçebilirsiniz."
+ },
+ "حدّث حالتك كلما تغيّرت، حتى لا تتواصل معك المساجد وأنت غير متاح.": {
+  "en": "Update your status whenever it changes, so mosques don't contact you when you are not available.",
+  "fr": "Mettez votre statut à jour dès qu'il change, pour que les mosquées ne vous contactent pas quand vous n'êtes pas disponible.",
+  "de": "Aktualisieren Sie Ihren Status bei jeder Änderung, damit Moscheen Sie nicht kontaktieren, wenn Sie nicht verfügbar sind.",
+  "tr": "Durumunuz değiştikçe güncelleyin ki müsait değilken camiler size ulaşmasın."
+ },
+ "الشواهد والإجازات والرواية": {
+  "en": "Certificates, ijazas and riwaya",
+  "fr": "Certificats, ijazas et riwaya",
+  "de": "Zeugnisse, Idschazas und Riwaya",
+  "tr": "Belgeler, icazetler ve rivayet"
+ },
+ "اذكر مؤهلك العلمي الرئيسي والرواية التي تتقنها، ثم أضف كل شهادة أو إجازة في سطر مستقل.": {
+  "en": "Give your main qualification and the riwaya you master, then add each certificate or ijaza on its own line.",
+  "fr": "Indiquez votre diplôme principal et la riwaya que vous maîtrisez, puis ajoutez chaque certificat ou ijaza sur une ligne distincte.",
+  "de": "Nennen Sie Ihren wichtigsten Abschluss und die Riwaya, die Sie beherrschen, und tragen Sie jedes Zeugnis oder jede Idschaza in eine eigene Zeile ein.",
+  "tr": "Ana niteliğinizi ve iyi bildiğiniz rivayeti yazın, ardından her belge veya icazeti ayrı bir satıra ekleyin."
+ },
+ "لكل شهادة: اسمها، والجهة المانحة أو الشيخ، والسنة.": {
+  "en": "For each certificate: its name, the issuing institution or sheikh, and the year.",
+  "fr": "Pour chaque certificat : son intitulé, l'organisme ou le cheikh qui l'a délivré, et l'année.",
+  "de": "Für jedes Zeugnis: Bezeichnung, ausstellende Stelle oder Scheich und Jahr.",
+  "tr": "Her belge için: adı, veren kurum veya şeyh ve yılı."
+ },
+ "يمكنك إرفاق صور الشهادات، وتراها الإدارة فقط للتحقق.": {
+  "en": "You can attach pictures of your certificates; only the administration sees them, to verify.",
+  "fr": "Vous pouvez joindre des photos de vos certificats ; seule l'administration les voit, pour vérification.",
+  "de": "Sie können Fotos Ihrer Zeugnisse anhängen; nur die Verwaltung sieht sie zur Prüfung.",
+  "tr": "Belgelerinizin fotoğraflarını ekleyebilirsiniz; doğrulama için yalnızca yönetim görür."
+ },
+ "إجازة برواية ورش عن نافع بالسند المتصل — معهد الإمام نافع، مكناس — 2012": {
+  "en": "Ijaza in the riwaya of Warsh from Nafi' with a connected chain — Imam Nafi' Institute, Meknes — 2012",
+  "fr": "Ijaza dans la riwaya de Warsh d'après Nâfi' avec chaîne continue — Institut Imam Nâfi', Meknès — 2012",
+  "de": "Idschaza in der Riwaya Warsch nach Nafi' mit lückenloser Überlieferungskette — Imam-Nafi'-Institut, Meknès — 2012",
+  "tr": "Muttasıl senetle Nâfi' kanalıyla Verş rivayeti icazeti — İmam Nâfi' Enstitüsü, Meknes — 2012"
+ },
+ "الصورة وبيانات التواصل": {
+  "en": "Photo and contact details",
+  "fr": "Photo et coordonnées",
+  "de": "Foto und Kontaktdaten",
+  "tr": "Fotoğraf ve iletişim bilgileri"
+ },
+ "أضف صورة شخصية واضحة، ورقم هاتفك وواتساب وبريدك الإلكتروني.": {
+  "en": "Add a clear photo, your phone and WhatsApp numbers and your e-mail address.",
+  "fr": "Ajoutez une photo nette, vos numéros de téléphone et WhatsApp et votre e-mail.",
+  "de": "Fügen Sie ein deutliches Foto, Telefon- und WhatsApp-Nummer sowie Ihre E-Mail hinzu.",
+  "tr": "Net bir fotoğraf, telefon ve WhatsApp numaranızı ve e-posta adresinizi ekleyin."
+ },
+ "اختر صورة حقيقية واضحة بلباس لائق؛ فالملف بصورة يلفت انتباه المساجد أكثر.": {
+  "en": "Choose a real, clear photo in proper attire: profiles with a photo get more attention from mosques.",
+  "fr": "Choisissez une vraie photo nette, en tenue correcte : un profil avec photo attire davantage les mosquées.",
+  "de": "Wählen Sie ein echtes, deutliches Foto in angemessener Kleidung – Profile mit Foto fallen Moscheen eher auf.",
+  "tr": "Uygun kıyafetle gerçek ve net bir fotoğraf seçin; fotoğraflı profiller camilerin daha çok dikkatini çeker."
+ },
+ "اختر الدولة من القائمة ثم اكتب الرقم، فيُحفظ بالمفتاح الدولي.": {
+  "en": "Choose the country from the list, then type the number: it is saved with the international code.",
+  "fr": "Choisissez le pays dans la liste puis saisissez le numéro : il est enregistré avec l'indicatif international.",
+  "de": "Wählen Sie das Land aus der Liste und geben Sie die Nummer ein – sie wird mit internationaler Vorwahl gespeichert.",
+  "tr": "Listeden ülkeyi seçip numarayı yazın; uluslararası kodla kaydedilir."
+ },
+ "بيانات تواصلك محمية: لا تراها إلا المساجد التي وثّقتها الإدارة، ولا تظهر للزوار.": {
+  "en": "Your contact details are protected: only mosques verified by the administration see them; visitors never do.",
+  "fr": "Vos coordonnées sont protégées : seules les mosquées vérifiées par l'administration les voient, jamais les visiteurs.",
+  "de": "Ihre Kontaktdaten sind geschützt: Nur von der Verwaltung verifizierte Moscheen sehen sie, Besucher nie.",
+  "tr": "İletişim bilgileriniz korunur: Yalnızca yönetimin doğruladığı camiler görür; ziyaretçiler göremez."
+ },
+ "النبذة والسيرة الذاتية": {
+  "en": "Bio and CV",
+  "fr": "Présentation et CV",
+  "de": "Kurzvorstellung und Lebenslauf",
+  "tr": "Tanıtım ve özgeçmiş"
+ },
+ "اكتب نبذة قصيرة من ثلاثة إلى خمسة أسطر: خبرتك، وما تتقنه، وما تقدّمه للمسجد.": {
+  "en": "Write a short bio of three to five lines: your experience, what you master and what you offer the mosque.",
+  "fr": "Rédigez une courte présentation de trois à cinq lignes : votre expérience, ce que vous maîtrisez et ce que vous apportez à la mosquée.",
+  "de": "Schreiben Sie drei bis fünf Zeilen über Ihre Erfahrung, Ihre Stärken und was Sie der Moschee bieten.",
+  "tr": "Üç ila beş satırlık kısa bir tanıtım yazın: tecrübeniz, iyi bildikleriniz ve camiye neler sunduğunuz."
+ },
+ "أضف خبراتك: أين أممت أو خطبت أو حفّظت القرآن، ومن أي سنة إلى أي سنة.": {
+  "en": "Add your experience: where you led prayers, preached or taught the Quran, and from which year to which.",
+  "fr": "Ajoutez votre expérience : où vous avez dirigé la prière, prêché ou enseigné le Coran, et de quelle année à quelle année.",
+  "de": "Tragen Sie Ihre Erfahrung ein: wo Sie vorgebetet, gepredigt oder Koran unterrichtet haben, von welchem bis zu welchem Jahr.",
+  "tr": "Tecrübenizi ekleyin: nerede imamlık, hatiplik veya Kur'an hocalığı yaptınız, hangi yıldan hangi yıla."
+ },
+ "يمكنك إضافة رابط فيديو على يوتيوب لتلاوتك أو خطبتك.": {
+  "en": "You can add a YouTube link to a video of your recitation or sermon.",
+  "fr": "Vous pouvez ajouter un lien YouTube vers une vidéo de votre récitation ou de votre sermon.",
+  "de": "Sie können einen YouTube-Link zu einem Video Ihrer Rezitation oder Predigt hinzufügen.",
+  "tr": "Kıraatinizin veya hutbenizin YouTube video bağlantısını ekleyebilirsiniz."
+ },
+ "مثال على نبذة": {
+  "en": "Example bio",
+  "fr": "Exemple de présentation",
+  "de": "Beispiel für eine Kurzvorstellung",
+  "tr": "Örnek tanıtım"
+ },
+ "إمام وخطيب منذ أكثر من عشر سنوات، حافظ لكتاب الله برواية ورش، أدرّس التجويد للكبار والصغار، وأحرص على خطبة واضحة قريبة من واقع المسلمين في أوروبا.": {
+  "en": "Imam and preacher for more than ten years, I know the Quran by heart in the riwaya of Warsh, teach tajwid to adults and children, and aim for clear sermons close to the lives of Muslims in Europe.",
+  "fr": "Imam et prédicateur depuis plus de dix ans, je connais le Coran par cœur selon la riwaya de Warsh, j'enseigne le tajwid aux adultes et aux enfants, et je veille à des sermons clairs, proches de la vie des musulmans en Europe.",
+  "de": "Seit über zehn Jahren Imam und Prediger, Hafiz des Korans in der Riwaya Warsch; ich unterrichte Tadschwid für Erwachsene und Kinder und lege Wert auf klare Predigten nah am Leben der Muslime in Europa.",
+  "tr": "On yılı aşkın süredir imam-hatibim, Kur'an'ı Verş rivayetiyle ezbere biliyorum, büyüklere ve küçüklere tecvit öğretiyorum ve Avrupa'daki Müslümanların hayatına yakın, açık hutbeler vermeye özen gösteriyorum."
+ },
+ "في «ملفي الشخصي كإمام» قسم «عيّنة التلاوة»: اضغط «تسجيل جديد» وسجّل من هاتفك مباشرة، أو ارفع ملفاً صوتياً.": {
+  "en": "In “My imam profile” there is a “Recitation sample” section: press “New recording” and record straight from your phone, or upload an audio file.",
+  "fr": "Dans « Mon profil d'imam », section « Extrait de récitation » : appuyez sur « Nouvel enregistrement » et enregistrez directement avec votre téléphone, ou envoyez un fichier audio.",
+  "de": "In „Mein Imam-Profil“ gibt es den Abschnitt „Rezitationsprobe“: Tippen Sie auf „Neue Aufnahme“ und nehmen Sie direkt mit dem Handy auf, oder laden Sie eine Audiodatei hoch.",
+  "tr": "“İmam profilim”de “Kıraat örneği” bölümü var: “Yeni kayıt”a basıp doğrudan telefonunuzla kaydedin ya da bir ses dosyası yükleyin."
+ },
+ "المدة القصوى 60 ثانية.": {
+  "en": "Maximum length: 60 seconds.",
+  "fr": "Durée maximale : 60 secondes.",
+  "de": "Höchstdauer: 60 Sekunden.",
+  "tr": "En fazla 60 saniye."
+ },
+ "اختر ما تتلوه (الفاتحة، سورة قصيرة، مقطع…) وعنواناً له.": {
+  "en": "Choose what you recite (Al-Fatiha, a short surah, a passage…) and give it a title.",
+  "fr": "Choisissez ce que vous récitez (Al-Fâtiha, une courte sourate, un passage…) et donnez-lui un titre.",
+  "de": "Wählen Sie, was Sie rezitieren (al-Fatiha, eine kurze Sure, ein Abschnitt …), und geben Sie einen Titel an.",
+  "tr": "Ne okuduğunuzu (Fâtiha, kısa bir sure, bir bölüm…) seçin ve bir başlık verin."
+ },
+ "اختر من يستطيع السماع: كل زوار المنصة، أو المساجد الموثقة فقط.": {
+  "en": "Choose who can listen: every visitor, or verified mosques only.",
+  "fr": "Choisissez qui peut écouter : tous les visiteurs, ou seulement les mosquées vérifiées.",
+  "de": "Wählen Sie, wer zuhören darf: alle Besucher oder nur verifizierte Moscheen.",
+  "tr": "Kimlerin dinleyebileceğini seçin: tüm ziyaretçiler veya yalnızca doğrulanmış camiler."
+ },
+ "سجّل في مكان هادئ، واجعل الهاتف على بُعد شبر من فمك، واختر مقطعاً تتقنه مثل الفاتحة أو أواخر سورة البقرة.": {
+  "en": "Record in a quiet place, hold the phone a hand's width from your mouth, and choose a passage you master, such as Al-Fatiha or the end of Al-Baqara.",
+  "fr": "Enregistrez dans un endroit calme, téléphone à une main de votre bouche, et choisissez un passage que vous maîtrisez, comme Al-Fâtiha ou la fin d'Al-Baqara.",
+  "de": "Nehmen Sie an einem ruhigen Ort auf, das Handy eine Handbreit vom Mund entfernt, und wählen Sie einen Abschnitt, den Sie beherrschen, etwa al-Fatiha oder das Ende von al-Baqara.",
+  "tr": "Sessiz bir yerde kaydedin, telefonu ağzınızdan bir karış uzakta tutun ve iyi bildiğiniz bir bölüm seçin; Fâtiha veya Bakara suresinin sonu gibi."
+ },
+ "المراجعة وقائمة «أكمل ملفك»": {
+  "en": "Review and the “Complete your profile” list",
+  "fr": "Vérification et liste « Complétez votre profil »",
+  "de": "Prüfung und die Liste „Vervollständigen Sie Ihr Profil“",
+  "tr": "İnceleme ve “Profilinizi tamamlayın” listesi"
+ },
+ "بعد الحفظ تراجع الإدارة ملفك، ثم يظهر للمساجد في «الأئمة المتاحون».": {
+  "en": "After you save, the administration reviews your profile; then it appears to mosques under “Available imams”.",
+  "fr": "Après l'enregistrement, l'administration vérifie votre profil ; il apparaît ensuite aux mosquées dans « Imams disponibles ».",
+  "de": "Nach dem Speichern prüft die Verwaltung Ihr Profil; danach erscheint es für Moscheen unter „Verfügbare Imame“.",
+  "tr": "Kaydettikten sonra yönetim profilinizi inceler; ardından camilere “Müsait imamlar”da görünür."
+ },
+ "في «ملفي الشخصي كإمام» تجد نسبة اكتمال ملفك وما ينقصه.": {
+  "en": "In “My imam profile” you see how complete your profile is and what is missing.",
+  "fr": "Dans « Mon profil d'imam », vous voyez le taux de complétion de votre profil et ce qui manque.",
+  "de": "In „Mein Imam-Profil“ sehen Sie, wie vollständig Ihr Profil ist und was fehlt.",
+  "tr": "“İmam profilim”de profilinizin ne kadar tamamlandığını ve neyin eksik olduğunu görürsünüz."
+ },
+ "زر «أضف» بجانب كل عنصر ناقص يأخذك إليه مباشرة.": {
+  "en": "The “Add” button next to each missing item takes you straight to it.",
+  "fr": "Le bouton « Ajouter » à côté de chaque élément manquant vous y mène directement.",
+  "de": "Die Schaltfläche „Hinzufügen“ neben jedem fehlenden Punkt führt Sie direkt dorthin.",
+  "tr": "Her eksik öğenin yanındaki “Ekle” düğmesi sizi doğrudan oraya götürür."
+ },
+ "يمكنك «إيقاف النشر مؤقتاً» متى شئت، ثم إعادة النشر.": {
+  "en": "You can “Pause publishing” whenever you like and publish again later.",
+  "fr": "Vous pouvez « Suspendre la publication » quand vous voulez, puis republier.",
+  "de": "Sie können jederzeit „Veröffentlichung pausieren“ und später wieder veröffentlichen.",
+  "tr": "İstediğiniz zaman “Yayını duraklat” diyebilir, sonra yeniden yayınlayabilirsiniz."
+ },
+ "سيرتك الذاتية صورةً أو PDF": {
+  "en": "Your CV as an image or PDF",
+  "fr": "Votre CV en image ou en PDF",
+  "de": "Ihr Lebenslauf als Bild oder PDF",
+  "tr": "Özgeçmişiniz görsel veya PDF olarak"
+ },
+ "افتح ملفك، ثم استعمل الأزرار في أعلاه: نسخ الرابط، تحميل كصورة، تحميل PDF، أو المشاركة على واتساب.": {
+  "en": "Open your profile and use the buttons at the top: copy the link, download as an image, download a PDF, or share on WhatsApp.",
+  "fr": "Ouvrez votre profil et utilisez les boutons en haut : copier le lien, télécharger en image, télécharger en PDF ou partager sur WhatsApp.",
+  "de": "Öffnen Sie Ihr Profil und nutzen Sie die Schaltflächen oben: Link kopieren, als Bild herunterladen, als PDF herunterladen oder über WhatsApp teilen.",
+  "tr": "Profilinizi açın ve üstteki düğmeleri kullanın: bağlantıyı kopyala, görsel olarak indir, PDF indir veya WhatsApp'ta paylaş."
+ },
+ "السيرة مصمّمة بشكل احترافي، ويمكنك نشرها على وسائل التواصل أو إرسالها للمساجد.": {
+  "en": "The CV has a professional design; you can post it on social media or send it to mosques.",
+  "fr": "Le CV a une mise en page professionnelle ; vous pouvez le publier sur les réseaux sociaux ou l'envoyer aux mosquées.",
+  "de": "Der Lebenslauf ist professionell gestaltet; Sie können ihn in sozialen Netzwerken teilen oder an Moscheen senden.",
+  "tr": "Özgeçmiş profesyonel bir tasarıma sahiptir; sosyal medyada paylaşabilir veya camilere gönderebilirsiniz."
+ },
+ "في السيرة رمز QR يفتح ملفك الكامل على المنصة.": {
+  "en": "The CV contains a QR code that opens your full profile on the platform.",
+  "fr": "Le CV contient un code QR qui ouvre votre profil complet sur la plateforme.",
+  "de": "Der Lebenslauf enthält einen QR-Code, der Ihr vollständiges Profil auf der Plattform öffnet.",
+  "tr": "Özgeçmişte, platformdaki tam profilinizi açan bir QR kod bulunur."
+ },
+ "إعلانات المساجد والتقديم": {
+  "en": "Mosque listings and applying",
+  "fr": "Annonces des mosquées et candidature",
+  "de": "Moschee-Anzeigen und Bewerbung",
+  "tr": "Cami ilanları ve başvuru"
+ },
+ "في «إعلانات المساجد» ترى ما تحتاجه كل مسجد: نوع الإمامة، والرواية المطلوبة، والسكن، والمقابل. اضغط «التقديم» واكتب رسالة قصيرة، فيصل ملفك كاملاً إلى لجنة المسجد.": {
+  "en": "Under “Mosque ads” you see what each mosque needs: the type of post, the riwaya required, housing and pay. Press “Apply” and write a short message; your full profile reaches the mosque committee.",
+  "fr": "Dans « Annonces des mosquées », vous voyez les besoins de chaque mosquée : type de poste, riwaya demandée, logement et rémunération. Appuyez sur « Postuler » et écrivez un court message : votre profil complet parvient au comité de la mosquée.",
+  "de": "Unter „Moschee-Anzeigen“ sehen Sie, was jede Moschee sucht: Art der Stelle, verlangte Riwaya, Unterkunft und Vergütung. Tippen Sie auf „Bewerben“ und schreiben Sie eine kurze Nachricht – Ihr vollständiges Profil geht an den Moscheevorstand.",
+  "tr": "“Cami ilanları”nda her caminin ihtiyacını görürsünüz: görev türü, istenen rivayet, konaklama ve ücret. “Başvur”a basıp kısa bir mesaj yazın; tam profiliniz cami yönetimine ulaşır."
+ },
+ "اقرأ الإعلان كاملاً وشروطه قبل التقديم.": {
+  "en": "Read the whole listing and its requirements before applying.",
+  "fr": "Lisez toute l'annonce et ses conditions avant de postuler.",
+  "de": "Lesen Sie die ganze Anzeige und ihre Anforderungen, bevor Sie sich bewerben.",
+  "tr": "Başvurmadan önce ilanın tamamını ve şartlarını okuyun."
+ },
+ "بيانات تواصل المساجد تظهر لك بعد موافقة الإدارة على ملفك.": {
+  "en": "Mosques' contact details become visible once the administration has approved your profile.",
+  "fr": "Les coordonnées des mosquées deviennent visibles une fois votre profil approuvé par l'administration.",
+  "de": "Die Kontaktdaten der Moscheen sehen Sie, sobald die Verwaltung Ihr Profil freigegeben hat.",
+  "tr": "Camilerin iletişim bilgileri, profiliniz yönetimce onaylandıktan sonra görünür."
+ },
+ "مثال على رسالة التقديم": {
+  "en": "Example application message",
+  "fr": "Exemple de message de candidature",
+  "de": "Beispiel für eine Bewerbungsnachricht",
+  "tr": "Örnek başvuru mesajı"
+ },
+ "السلام عليكم ورحمة الله، أنا إمام وخطيب مقيم في ألمانيا، أحفظ القرآن برواية ورش وحفص، وأخطب بالعربية والألمانية. يسعدني أن أخدم مسجدكم في خطبة الجمعة، وسيرتي وتلاوتي في ملفي.": {
+  "en": "Assalamu alaikum wa rahmatullah. I am an imam and preacher living in Germany; I know the Quran by heart in the riwayas of Warsh and Hafs and preach in Arabic and German. I would be glad to serve your mosque for the Friday sermon; my CV and recitation are in my profile.",
+  "fr": "Assalamou alaykoum wa rahmatoullah. Je suis imam et prédicateur résidant en Allemagne ; je connais le Coran selon les riwayas de Warsh et Hafs et je prêche en arabe et en allemand. Je serais heureux de servir votre mosquée pour le sermon du vendredi ; mon CV et ma récitation sont dans mon profil.",
+  "de": "Assalamu alaikum wa rahmatullah. Ich bin Imam und Prediger mit Wohnsitz in Deutschland, Hafiz in den Riwayas Warsch und Hafs, und predige auf Arabisch und Deutsch. Gern diene ich Ihrer Moschee bei der Freitagspredigt; Lebenslauf und Rezitation finden Sie in meinem Profil.",
+  "tr": "Esselâmü aleyküm ve rahmetullah. Almanya'da yaşayan bir imam-hatibim; Kur'an'ı Verş ve Hafs rivayetleriyle ezbere biliyorum, Arapça ve Almanca hutbe veriyorum. Cuma hutbesi için caminize hizmet etmekten memnuniyet duyarım; özgeçmişim ve kıraatim profilimde."
+ },
+ "طلباتي والرسائل والمقابلات": {
+  "en": "My applications, messages and interviews",
+  "fr": "Mes candidatures, messages et entretiens",
+  "de": "Meine Bewerbungen, Nachrichten und Gespräche",
+  "tr": "Başvurularım, mesajlar ve mülakatlar"
+ },
+ "تتابع طلباتك وحالتها في «طلباتي». وعندما يطلب مسجد التواصل معك يصلك الموعد ووسيلة التواصل في «علبة الرسائل».": {
+  "en": "Follow your applications and their status under “My applications”. When a mosque wants to talk with you, the time and the way to reach you arrive in “Messages”.",
+  "fr": "Suivez vos candidatures et leur statut dans « Mes candidatures ». Quand une mosquée souhaite échanger avec vous, le rendez-vous et le moyen de contact arrivent dans « Messages ».",
+  "de": "Ihre Bewerbungen und deren Status verfolgen Sie unter „Meine Bewerbungen“. Möchte eine Moschee Kontakt aufnehmen, kommen Termin und Kontaktweg unter „Nachrichten“ an.",
+  "tr": "Başvurularınızı ve durumlarını “Başvurularım”dan takip edin. Bir cami sizinle görüşmek istediğinde, zaman ve iletişim yolu “Mesajlar”a gelir."
+ },
+ "يظهر رقم أحمر على «حسابي» عند وصول رسالة جديدة.": {
+  "en": "A red number appears on “Account” when a new message arrives.",
+  "fr": "Un chiffre rouge apparaît sur « Compte » à l'arrivée d'un nouveau message.",
+  "de": "Bei einer neuen Nachricht erscheint eine rote Zahl auf „Konto“.",
+  "tr": "Yeni mesaj geldiğinde “Hesabım” üzerinde kırmızı bir sayı görünür."
+ },
+ "يمكنك الرد مباشرة من داخل المنصة.": {
+  "en": "You can reply directly within the platform.",
+  "fr": "Vous pouvez répondre directement depuis la plateforme.",
+  "de": "Sie können direkt auf der Plattform antworten.",
+  "tr": "Doğrudan platform içinden yanıt verebilirsiniz."
+ },
+ "ولأي سؤال أو مشكلة اضغط «مراسلة الإدارة».": {
+  "en": "For any question or problem, press “Contact the team”.",
+  "fr": "Pour toute question ou problème, appuyez sur « Contacter l'équipe ».",
+  "de": "Bei Fragen oder Problemen tippen Sie auf „Team kontaktieren“.",
+  "tr": "Her türlü soru veya sorun için “Yönetime yaz”a basın."
+ },
+ "نوع الحساب (إمام أو مسجد) لا يمكن تغييره لاحقاً.": {
+  "en": "The account type (imam or mosque) cannot be changed later.",
+  "fr": "Le type de compte (imam ou mosquée) ne peut pas être modifié ensuite.",
+  "de": "Die Kontoart (Imam oder Moschee) lässt sich später nicht ändern.",
+  "tr": "Hesap türü (imam veya cami) sonradan değiştirilemez."
+ },
+ "يمكن لحساب واحد أن ينشر إعلانات لأكثر من مسجد.": {
+  "en": "One account can publish listings for more than one mosque.",
+  "fr": "Un même compte peut publier des annonces pour plusieurs mosquées.",
+  "de": "Ein Konto kann Anzeigen für mehrere Moscheen veröffentlichen.",
+  "tr": "Tek bir hesap birden fazla cami için ilan yayınlayabilir."
+ },
+ "نشر إعلان المسجد: المعلومات": {
+  "en": "Publishing the mosque's listing: the details",
+  "fr": "Publier l'annonce de la mosquée : les informations",
+  "de": "Die Moschee-Anzeige veröffentlichen: die Angaben",
+  "tr": "Cami ilanını yayınlama: bilgiler"
+ },
+ "من «حسابي ← إعلاناتي» اضغطوا «إضافة إعلان جديد»، واكتبوا اسم المسجد، والاسم القانوني للجمعية، والدولة والمدينة والعنوان.": {
+  "en": "In “Account → My ads” press “Add a new ad” and enter the mosque's name, the association's legal name, the country, city and address.",
+  "fr": "Dans « Compte → Mes annonces », appuyez sur « Ajouter une annonce » et indiquez le nom de la mosquée, le nom légal de l'association, le pays, la ville et l'adresse.",
+  "de": "Unter „Konto → Meine Anzeigen“ tippen Sie auf „Neue Anzeige hinzufügen“ und geben Name der Moschee, offiziellen Vereinsnamen, Land, Stadt und Adresse ein.",
+  "tr": "“Hesabım → İlanlarım”da “Yeni ilan ekle”ye basın; caminin adını, derneğin resmî adını, ülkeyi, şehri ve adresi yazın."
+ },
+ "صورة المسجد اختيارية، لكنها تجعل الإعلان أوضح وأكثر ثقة.": {
+  "en": "A photo of the mosque is optional, but it makes the listing clearer and more trustworthy.",
+  "fr": "La photo de la mosquée est facultative, mais elle rend l'annonce plus claire et plus fiable.",
+  "de": "Ein Foto der Moschee ist freiwillig, macht die Anzeige aber klarer und vertrauenswürdiger.",
+  "tr": "Cami fotoğrafı isteğe bağlıdır ama ilanı daha anlaşılır ve güvenilir kılar."
+ },
+ "اسم المسؤول ورقم الهاتف أو واتساب والبريد: لا يراها إلا الأئمة الذين وافقت الإدارة على ملفاتهم.": {
+  "en": "The contact person, phone or WhatsApp number and e-mail are only visible to imams whose profile the administration approved.",
+  "fr": "Le responsable, le numéro de téléphone ou WhatsApp et l'e-mail ne sont visibles que par les imams dont le profil a été approuvé.",
+  "de": "Ansprechpartner, Telefon- oder WhatsApp-Nummer und E-Mail sehen nur Imame, deren Profil die Verwaltung freigegeben hat.",
+  "tr": "Sorumlu kişi, telefon veya WhatsApp numarası ve e-posta yalnızca profili yönetimce onaylanmış imamlara görünür."
+ },
+ "نوع الاحتياج والرواية": {
+  "en": "Type of need and riwaya",
+  "fr": "Type de besoin et riwaya",
+  "de": "Art des Bedarfs und Riwaya",
+  "tr": "İhtiyaç türü ve rivayet"
+ },
+ "حدّدوا ما تبحثون عنه بالضبط، فهو أول ما يقرؤه الإمام.": {
+  "en": "Say exactly what you are looking for: it is the first thing an imam reads.",
+  "fr": "Précisez exactement ce que vous cherchez : c'est la première chose que lit l'imam.",
+  "de": "Geben Sie genau an, was Sie suchen – das liest ein Imam zuerst.",
+  "tr": "Tam olarak ne aradığınızı belirtin; imamın ilk okuduğu şey budur."
+ },
+ "نوع الاحتياج: إمام دائم، أو إمام لصلاة التراويح، أو خطيب جمعة…": {
+  "en": "Type of need: a permanent imam, an imam for Tarawih, a Friday preacher…",
+  "fr": "Type de besoin : imam permanent, imam pour les Tarawih, prédicateur du vendredi…",
+  "de": "Art des Bedarfs: fester Imam, Imam für Tarawih, Freitagsprediger …",
+  "tr": "İhtiyaç türü: daimi imam, teravih imamı, cuma hatibi…"
+ },
+ "الرواية القرآنية المطلوبة.": {
+  "en": "The Quranic riwaya required.",
+  "fr": "La riwaya coranique demandée.",
+  "de": "Die verlangte Koran-Riwaya.",
+  "tr": "İstenen Kur'an rivayeti."
+ },
+ "حالة الإعلان: نشط يستقبل الطلبات، أو مغلق.": {
+  "en": "Listing status: active and receiving applications, or closed.",
+  "fr": "Statut de l'annonce : active (reçoit des candidatures) ou fermée.",
+  "de": "Status der Anzeige: aktiv (nimmt Bewerbungen an) oder geschlossen.",
+  "tr": "İlan durumu: başvuru alan aktif ilan veya kapalı."
+ },
+ "الشروط والتفاصيل والمزايا": {
+  "en": "Requirements, details and benefits",
+  "fr": "Conditions, détails et avantages",
+  "de": "Anforderungen, Details und Leistungen",
+  "tr": "Şartlar, ayrıntılar ve imkânlar"
+ },
+ "اختاروا الشروط الواجب توفرها في الإمام، واذكروا الراتب والمزايا والسكن بوضوح.": {
+  "en": "Choose the requirements the imam must meet, and state the salary, benefits and housing clearly.",
+  "fr": "Choisissez les conditions que l'imam doit remplir et indiquez clairement le salaire, les avantages et le logement.",
+  "de": "Wählen Sie die Anforderungen an den Imam und nennen Sie Gehalt, Leistungen und Unterkunft klar.",
+  "tr": "İmamda bulunması gereken şartları seçin; maaşı, imkânları ve konaklamayı açıkça belirtin."
+ },
+ "الإعلان الواضح في المقابل والسكن يجذب الأئمة الجادّين ويوفّر عليكم الأسئلة.": {
+  "en": "A listing that is clear about pay and housing attracts serious imams and saves you questions.",
+  "fr": "Une annonce claire sur la rémunération et le logement attire des imams sérieux et vous évite des questions.",
+  "de": "Eine Anzeige mit klaren Angaben zu Vergütung und Unterkunft zieht ernsthafte Imame an und erspart Rückfragen.",
+  "tr": "Ücret ve konaklama konusunda açık bir ilan ciddi imamları çeker ve sizi sorulardan kurtarır."
+ },
+ "اكتبوا في التفاصيل ما يميّز مسجدكم والمهام المطلوبة من الإمام.": {
+  "en": "In the details, describe what makes your mosque special and the imam's duties.",
+  "fr": "Dans les détails, décrivez ce qui distingue votre mosquée et les missions de l'imam.",
+  "de": "Beschreiben Sie in den Details, was Ihre Moschee auszeichnet und welche Aufgaben der Imam hat.",
+  "tr": "Ayrıntılarda caminizi farklı kılanı ve imamdan beklenen görevleri yazın."
+ },
+ "مثال على تفاصيل الإعلان": {
+  "en": "Example listing details",
+  "fr": "Exemple de détails d'annonce",
+  "de": "Beispiel für Anzeigendetails",
+  "tr": "Örnek ilan ayrıntıları"
+ },
+ "مسجد يتسع لـ 600 مصلٍّ في وسط دوسلدورف. نبحث عن إمام حافظ برواية ورش لصلاة التراويح وقيام الليل في رمضان، مع درس قصير بعد العصر. يوفر المسجد السكن وتذكرة السفر ومكافأة مجزية.": {
+  "en": "A mosque for 600 worshippers in central Düsseldorf. We are looking for a hafiz imam in the riwaya of Warsh for Tarawih and night prayers in Ramadan, with a short lesson after Asr. The mosque provides housing, the travel ticket and a generous honorarium.",
+  "fr": "Mosquée de 600 fidèles au centre de Düsseldorf. Nous cherchons un imam hafiz selon la riwaya de Warsh pour les Tarawih et la prière de nuit pendant le Ramadan, avec une courte leçon après Asr. La mosquée fournit le logement, le billet de voyage et une rémunération généreuse.",
+  "de": "Moschee für 600 Betende im Zentrum von Düsseldorf. Wir suchen einen Imam, Hafiz in der Riwaya Warsch, für Tarawih und Nachtgebete im Ramadan, mit einer kurzen Lektion nach Asr. Die Moschee stellt Unterkunft, Reiseticket und eine großzügige Vergütung.",
+  "tr": "Düsseldorf merkezinde 600 kişilik bir cami. Ramazan'da teravih ve gece namazları için Verş rivayetiyle hafız bir imam arıyoruz; ikindiden sonra kısa bir ders de olacak. Cami konaklama, yol bileti ve cömert bir ücret sağlıyor."
+ },
+ "المراجعة وتوثيق الحساب": {
+  "en": "Review and account verification",
+  "fr": "Vérification et validation du compte",
+  "de": "Prüfung und Verifizierung des Kontos",
+  "tr": "İnceleme ve hesap doğrulama"
+ },
+ "تراجع الإدارة الإعلان قبل نشره، ثم يظهر عليه «معتمد ومنشور».": {
+  "en": "The administration reviews the listing before publishing it; it is then marked as approved and published.",
+  "fr": "L'administration vérifie l'annonce avant publication ; elle est ensuite marquée comme approuvée et publiée.",
+  "de": "Die Verwaltung prüft die Anzeige vor der Veröffentlichung; danach ist sie als freigegeben und veröffentlicht markiert.",
+  "tr": "Yönetim ilanı yayından önce inceler; ardından ilan onaylanmış ve yayında olarak işaretlenir."
+ },
+ "بعد أول موافقة يصبح حسابكم «مسجداً موثّقاً»، فتظهر لكم أرقام الأئمة وبريدهم.": {
+  "en": "After the first approval your account becomes a “verified mosque”, and imams' phone numbers and e-mails become visible to you.",
+  "fr": "Après la première validation, votre compte devient une « mosquée vérifiée » et les numéros et e-mails des imams vous deviennent visibles.",
+  "de": "Nach der ersten Freigabe wird Ihr Konto zur „verifizierten Moschee“, und Sie sehen Telefonnummern und E-Mails der Imame.",
+  "tr": "İlk onaydan sonra hesabınız “doğrulanmış cami” olur ve imamların telefon ve e-postalarını görürsünüz."
+ },
+ "من «إعلاناتي» تعدّلون الإعلان، وترون عدد الأئمة المتقدمين إليه.": {
+  "en": "Under “My ads” you edit the listing and see how many imams applied.",
+  "fr": "Dans « Mes annonces », vous modifiez l'annonce et voyez combien d'imams ont postulé.",
+  "de": "Unter „Meine Anzeigen“ bearbeiten Sie die Anzeige und sehen, wie viele Imame sich beworben haben.",
+  "tr": "“İlanlarım”da ilanı düzenler ve kaç imamın başvurduğunu görürsünüz."
+ },
+ "عندما تجدون إماماً أغلقوا الإعلان حتى لا تصلكم طلبات جديدة.": {
+  "en": "Once you have found an imam, close the listing so no new applications arrive.",
+  "fr": "Une fois l'imam trouvé, fermez l'annonce pour ne plus recevoir de candidatures.",
+  "de": "Sobald Sie einen Imam gefunden haben, schließen Sie die Anzeige, damit keine neuen Bewerbungen kommen.",
+  "tr": "İmam bulduğunuzda yeni başvuru gelmemesi için ilanı kapatın."
+ },
+ "تصفّح الأئمة والبحث المتقدم": {
+  "en": "Browsing imams and advanced search",
+  "fr": "Parcourir les imams et recherche avancée",
+  "de": "Imame durchsuchen und erweiterte Suche",
+  "tr": "İmamlara göz atma ve gelişmiş arama"
+ },
+ "في «الأئمة المتاحون» تجدون الأئمة الذين وافقت عليهم الإدارة. ابحثوا بالاسم أو الجنسية أو المدينة.": {
+  "en": "Under “Available imams” you find the imams approved by the administration. Search by name, nationality or city.",
+  "fr": "Dans « Imams disponibles », vous trouvez les imams approuvés par l'administration. Cherchez par nom, nationalité ou ville.",
+  "de": "Unter „Verfügbare Imame“ finden Sie die von der Verwaltung freigegebenen Imame. Suchen Sie nach Name, Staatsangehörigkeit oder Stadt.",
+  "tr": "“Müsait imamlar”da yönetimin onayladığı imamları bulursunuz. İsme, uyruğa veya şehre göre arayın."
+ },
+ "«بحث متقدم»: حسب حالة التفرغ، والتأشيرة، والرواية، والدولة، والمدينة.": {
+  "en": "“Advanced search”: by availability, visa, riwaya, country and city.",
+  "fr": "« Recherche avancée » : par disponibilité, visa, riwaya, pays et ville.",
+  "de": "„Erweiterte Suche“: nach Verfügbarkeit, Visum, Riwaya, Land und Stadt.",
+  "tr": "“Gelişmiş arama”: müsaitlik, vize, rivayet, ülke ve şehre göre."
+ },
+ "غيّروا طريقة العرض: بطاقات كبيرة أو متوسطة أو قائمة.": {
+  "en": "Change the view: large cards, medium cards or a list.",
+  "fr": "Changez l'affichage : grandes cartes, cartes moyennes ou liste.",
+  "de": "Ändern Sie die Ansicht: große Karten, mittlere Karten oder Liste.",
+  "tr": "Görünümü değiştirin: büyük kartlar, orta kartlar veya liste."
+ },
+ "شارة «عيّنة تلاوة» تعني أن الإمام أضاف تسجيلاً لتلاوته.": {
+  "en": "The “Recitation sample” badge means the imam has added a recording of his recitation.",
+  "fr": "Le badge « Extrait de récitation » signifie que l'imam a ajouté un enregistrement de sa récitation.",
+  "de": "Das Abzeichen „Rezitationsprobe“ bedeutet, dass der Imam eine Aufnahme seiner Rezitation hinzugefügt hat.",
+  "tr": "“Kıraat örneği” rozeti, imamın kıraatinden bir kayıt eklediği anlamına gelir."
+ },
+ "ملف الإمام وتلاوته": {
+  "en": "The imam's profile and recitation",
+  "fr": "Le profil de l'imam et sa récitation",
+  "de": "Profil und Rezitation des Imams",
+  "tr": "İmamın profili ve kıraati"
+ },
+ "اضغطوا على بطاقة الإمام لفتح ملفه الكامل: معلوماته، ومؤهلاته، وشواهده، وخبراته، ونبذته.": {
+  "en": "Tap an imam's card to open his full profile: details, qualifications, certificates, experience and bio.",
+  "fr": "Touchez la carte d'un imam pour ouvrir son profil complet : informations, qualifications, certificats, expérience et présentation.",
+  "de": "Tippen Sie auf die Karte eines Imams, um sein vollständiges Profil zu öffnen: Angaben, Qualifikationen, Zeugnisse, Erfahrung und Kurzvorstellung.",
+  "tr": "Tam profilini açmak için imamın kartına dokunun: bilgileri, nitelikleri, belgeleri, tecrübesi ve tanıtımı."
+ },
+ "استمعوا لعيّنة التلاوة قبل الاختيار.": {
+  "en": "Listen to the recitation sample before choosing.",
+  "fr": "Écoutez l'extrait de récitation avant de choisir.",
+  "de": "Hören Sie die Rezitationsprobe, bevor Sie wählen.",
+  "tr": "Seçmeden önce kıraat örneğini dinleyin."
+ },
+ "بيانات التواصل تظهر للحسابات الموثقة، ويمكنكم تحميل سيرته صورةً أو PDF.": {
+  "en": "Contact details are shown to verified accounts, and you can download his CV as an image or PDF.",
+  "fr": "Les coordonnées s'affichent pour les comptes vérifiés, et vous pouvez télécharger son CV en image ou en PDF.",
+  "de": "Kontaktdaten sehen verifizierte Konten; seinen Lebenslauf können Sie als Bild oder PDF herunterladen.",
+  "tr": "İletişim bilgileri doğrulanmış hesaplara görünür; özgeçmişini görsel veya PDF olarak indirebilirsiniz."
+ },
+ "زر «إرسال طلب تواصل للشيخ» يرسل إليه موعداً ووسيلة تواصل.": {
+  "en": "The “Send a contact request to the sheikh” button sends him a time and a way to get in touch.",
+  "fr": "Le bouton « Envoyer une demande de contact » lui envoie un rendez-vous et un moyen de contact.",
+  "de": "Die Schaltfläche „Kontaktanfrage an den Scheich senden“ schickt ihm einen Termin und einen Kontaktweg.",
+  "tr": "“Şeyhe iletişim talebi gönder” düğmesi ona bir zaman ve iletişim yolu gönderir."
+ },
+ "طلبات الترشيح": {
+  "en": "Applications",
+  "fr": "Candidatures",
+  "de": "Bewerbungen",
+  "tr": "Başvurular"
+ },
+ "كل إمام يتقدم لإعلانكم يظهر في «طلبات الترشيح» مع رسالته.": {
+  "en": "Every imam who applies to your listing appears under “Applications” with his message.",
+  "fr": "Chaque imam qui postule à votre annonce apparaît dans « Candidatures » avec son message.",
+  "de": "Jeder Imam, der sich auf Ihre Anzeige bewirbt, erscheint unter „Bewerbungen“ mit seiner Nachricht.",
+  "tr": "İlanınıza başvuran her imam mesajıyla birlikte “Başvurular”da görünür."
+ },
+ "غيّروا حالة كل طلب لتنظيم المتابعة.": {
+  "en": "Change each application's status to keep track.",
+  "fr": "Changez le statut de chaque candidature pour organiser le suivi.",
+  "de": "Ändern Sie den Status jeder Bewerbung, um den Überblick zu behalten.",
+  "tr": "Takibi düzenlemek için her başvurunun durumunu değiştirin."
+ },
+ "«عرض الملف» يفتح ملف الإمام الكامل.": {
+  "en": "“View profile” opens the imam's full profile.",
+  "fr": "« Voir le profil » ouvre le profil complet de l'imam.",
+  "de": "„Profil ansehen“ öffnet das vollständige Profil des Imams.",
+  "tr": "“Profili gör” imamın tam profilini açar."
+ },
+ "«تواصل مباشر» لتحديد موعد للتواصل أو المقابلة.": {
+  "en": "“Direct contact” lets you set a time for a call or interview.",
+  "fr": "« Contact direct » permet de fixer un rendez-vous d'échange ou d'entretien.",
+  "de": "„Direkter Kontakt“: einen Termin für Gespräch oder Vorstellung festlegen.",
+  "tr": "“Doğrudan iletişim” ile görüşme veya mülakat zamanı belirleyin."
+ },
+ "طلب التواصل والمقابلة": {
+  "en": "Contact request and interview",
+  "fr": "Demande de contact et entretien",
+  "de": "Kontaktanfrage und Gespräch",
+  "tr": "İletişim talebi ve mülakat"
+ },
+ "حدّدوا التاريخ والتوقيت ووسيلة التواصل (واتساب، هاتف، بريد) والرقم الذي سيتواصل عليه الإمام، وأضيفوا رسالة قصيرة.": {
+  "en": "Set the date, time and way of contact (WhatsApp, phone, e-mail) and the number the imam should use, and add a short message.",
+  "fr": "Fixez la date, l'heure et le moyen de contact (WhatsApp, téléphone, e-mail) ainsi que le numéro à utiliser par l'imam, et ajoutez un court message.",
+  "de": "Legen Sie Datum, Uhrzeit und Kontaktweg (WhatsApp, Telefon, E-Mail) sowie die Nummer für den Imam fest und fügen Sie eine kurze Nachricht hinzu.",
+  "tr": "Tarihi, saati, iletişim yolunu (WhatsApp, telefon, e-posta) ve imamın arayacağı numarayı belirleyin, kısa bir mesaj ekleyin."
+ },
+ "تصل الرسالة إلى علبة رسائل الإمام، ويمكنه الرد عليكم من المنصة.": {
+  "en": "The message reaches the imam's inbox, and he can reply to you on the platform.",
+  "fr": "Le message arrive dans la messagerie de l'imam, qui peut vous répondre sur la plateforme.",
+  "de": "Die Nachricht landet im Postfach des Imams, und er kann Ihnen auf der Plattform antworten.",
+  "tr": "Mesaj imamın gelen kutusuna ulaşır; size platformdan yanıt verebilir."
+ },
+ "مثال على رسالة للإمام": {
+  "en": "Example message to the imam",
+  "fr": "Exemple de message à l'imam",
+  "de": "Beispielnachricht an den Imam",
+  "tr": "İmama örnek mesaj"
+ },
+ "السلام عليكم شيخنا الكريم، اطّلعنا على ملفكم واستمعنا لتلاوتكم، ونودّ إجراء مقابلة قصيرة عبر الهاتف يوم السبت بعد صلاة العصر، فهل يناسبكم ذلك؟": {
+  "en": "Assalamu alaikum, dear sheikh. We have read your profile and listened to your recitation, and would like a short phone interview on Saturday after Asr. Would that suit you?",
+  "fr": "Assalamou alaykoum, cher cheikh. Nous avons consulté votre profil et écouté votre récitation, et souhaiterions un court entretien téléphonique samedi après Asr. Cela vous convient-il ?",
+  "de": "Assalamu alaikum, verehrter Scheich. Wir haben Ihr Profil gelesen und Ihre Rezitation gehört und würden gern am Samstag nach Asr ein kurzes Telefongespräch führen. Passt Ihnen das?",
+  "tr": "Esselâmü aleyküm muhterem hocam. Profilinizi inceledik ve kıraatinizi dinledik; cumartesi ikindiden sonra kısa bir telefon görüşmesi yapmak isteriz. Size uygun mu?"
+ },
+ "اضغطوا «تسجيل الدخول» أعلى الصفحة، وادخلوا بحساب Google أو بالبريد الإلكتروني أو برقم الهاتف، ثم اختاروا «نحن جمعية / مسجد».": {
+  "en": "Press “Sign in” at the top of the page, sign in with Google, e-mail or a phone number, then choose “We are an association / mosque”.",
+  "fr": "Appuyez sur « Connexion » en haut de la page, connectez-vous avec Google, par e-mail ou par téléphone, puis choisissez « Nous sommes une association / mosquée ».",
+  "de": "Tippen Sie oben auf „Anmelden“, melden Sie sich mit Google, E-Mail oder Telefonnummer an und wählen Sie „Wir sind ein Verein / eine Moschee“.",
+  "tr": "Sayfanın üstündeki “Giriş yap”a basın, Google, e-posta veya telefon numarasıyla giriş yapın, ardından “Biz bir dernek / camiyiz”i seçin."
+ },
+ "تكبير الصورة": {
+  "en": "Enlarge the picture",
+  "fr": "Agrandir l'image",
+  "de": "Bild vergrößern",
+  "tr": "Görseli büyüt"
  }
 };
