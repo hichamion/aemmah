@@ -169,6 +169,8 @@ export interface MosqueJob {
   /** Small compressed JPEG as a data URL (profile picture of the mosque), or '' for the default image. */
   photo?: string;
   approvalStatus: ApprovalStatus;
+  /** When an admin first approved it (missing on mosques approved before this field existed). */
+  approvedAt?: string;
   createdAt: string;
   updatedAt?: string;
 }

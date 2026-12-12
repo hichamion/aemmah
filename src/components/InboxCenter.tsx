@@ -352,6 +352,12 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
             <p className="text-xs text-slate-500">
               {t('التواصل المباشر بين الأئمة وإدارات المساجد، وإشعارات التوثيق من إدارة منصة أئمة')}
             </p>
+            {currentRole !== 'admin' && (
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                {t('حرصاً على سلامة الطرفين، قد تطّلع إدارة المنصة على المراسلات بين الأئمة والمساجد.')}{' '}
+                <a href="#/privacy" className="underline hover:text-slate-600">{t('سياسة الخصوصية')}</a>
+              </p>
+            )}
           </div>
         </div>
 

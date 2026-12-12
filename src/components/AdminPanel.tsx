@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { MosqueIcon } from './MosqueIcon';
-import { AvailabilityState, FeedbackItem, ImamProfile, MosqueJob, ReportItem } from '../types';
+import { Application, AvailabilityState, FeedbackItem, ImamProfile, MosqueJob, ReportItem } from '../types';
 import { formatDate, getSafeImamAvatar } from '../utils/helpers';
 import { ContactBlock } from './ContactBlock';
 import { InboxCenter, InboxProps } from './InboxCenter';
@@ -8,9 +8,10 @@ import { VisitStatsPanel } from './VisitStatsPanel';
 import { AnnouncementsAdmin } from './AnnouncementsAdmin';
 import { WhatsAppPanel } from './WhatsAppPanel';
 import { TestimonialsAdmin } from './TestimonialsAdmin';
+import { CommunicationsAdmin } from './CommunicationsAdmin';
 import { useTestimonials } from '../lib/testimonials';
 import { ProfileStat, useProfileStats } from '../lib/profileStats';
-import { CheckCircle2, XCircle, Edit3, Trash2, Eye, Flag, Mic, Clock, Mail, Plus, MessageSquare, BarChart3, Headphones, Megaphone, MessageCircle, Quote, Pause, Play } from 'lucide-react';
+import { CheckCircle2, XCircle, Edit3, Trash2, Eye, Flag, Mic, Clock, Mail, Plus, MessageSquare, BarChart3, Headphones, Megaphone, MessageCircle, Quote, Pause, Play, Users } from 'lucide-react';
 
 type ActionTone = 'emerald' | 'sky' | 'amber' | 'slate' | 'red';
 interface AdminAction {
@@ -87,6 +88,8 @@ interface AdminPanelProps {
   onOpenImamAdd: () => void;
   onOpenMosqueAdd: () => void;
   inbox: InboxProps;
+  /** Every application (admins subscribe to the whole collection), for the «متابعة التواصل» tab. */
+  applications: Application[];
   /** Messages of the announcements editor. */
   onToast: (msg: string, kind?: 'success' | 'error') => void;
 }
@@ -111,6 +114,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onOpenImamAdd,
   onOpenMosqueAdd,
   inbox,
+  applications,
   onToast,
 }) => {
   // Opens the inbox compose window for one imam / mosque ("مراسلة" buttons).
@@ -122,7 +126,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Views of each profile and plays of each recitation (admins only, see lib/profileStats).
   const profileStats = useProfileStats(true);
   const [imamFilter, setImamFilter] = useState<'all' | 'published' | 'paused' | 'pending' | 'rejected'>('all');
-  const [activeTab, setActiveTab] = useState<'pending' | 'all_imams' | 'all_mosques' | 'reports' | 'feedback' | 'inbox' | 'visits' | 'ads' | 'whatsapp' | 'testimonials'>('pending');
+  const [activeTab, setActiveTab] = useState<'pending' | 'all_imams' | 'all_mosques' | 'reports' | 'feedback' | 'inbox' | 'visits' | 'ads' | 'whatsapp' | 'testimonials' | 'communications'>('pending');
   const unreadAdmin = inbox.messages.filter(
     (m) => !m.isRead && (m.receiverUid === 'admin' || m.receiverUid === inbox.currentUid)
   ).length;
@@ -334,6 +338,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         >
           <Quote className="w-4 h-4" />
           <span>آراء الزوار{pendingTestimonials > 0 ? ` (${pendingTestimonials})` : ''}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('communications')}
+          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
+            activeTab === 'communications'
+              ? 'bg-teal-700 text-white shadow-md'
+              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>متابعة التواصل</span>
         </button>
 
         <button
@@ -760,6 +776,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* TAB 5: ADMIN INBOX */}
       {/* TAB 6: VISIT STATISTICS (admins only) */}
       {activeTab === 'visits' && <VisitStatsPanel />}
+
+      {activeTab === 'communications' && (
+        <CommunicationsAdmin applications={applications} imams={imams} mosques={mosques} onViewImamFull={onViewImamFull} onError={(m) => onToast(m, 'error')} />
+      )}
 
       {activeTab === 'whatsapp' && <WhatsAppPanel imams={imams} />}
 

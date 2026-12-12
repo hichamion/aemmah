@@ -2,8 +2,9 @@ name: Hourly jobs
 
 # Every hour (GitHub may start it late; tools/dispatcher can start it on time), and by hand:
 #  1. Welcome new imams and mosque accounts: one welcome message in their inbox on the platform, and once by e-mail.
-#  2. E-mail contact messages: each new «راسل الإدارة» message to admin@aemmah.com, Reply-To the visitor.
-# Both read only what is new since the last run (jobState in Firestore). Secrets: FIREBASE_TOKEN, RESEND_API_KEY.
+#  2. Announce each newly approved mosque to the imams (inbox message).
+#  3. E-mail contact messages: each new «راسل الإدارة» message to admin@aemmah.com, Reply-To the visitor.
+# All read only what is new since the last run (jobState in Firestore). Secrets: FIREBASE_TOKEN, RESEND_API_KEY.
 
 on:
   schedule:
@@ -76,6 +77,14 @@ jobs:
         run: node scripts/welcome-new-members.mjs
 
       # Runs even if the welcome step failed.
+      - name: Announce new mosques to the imams
+        if: ${{ !cancelled() && steps.token.outcome == 'success' && steps.token.outputs.skip != '1' }}
+        env:
+          ACCESS_TOKEN: ${{ steps.token.outputs.access }}
+          SINCE: '2026-12-11'
+        run: node scripts/announce-new-mosques.mjs
+
+      # Runs even if the steps above failed.
       - name: E-mail contact messages
         if: ${{ !cancelled() && steps.token.outcome == 'success' && steps.token.outputs.skip != '1' && steps.token.outputs.resend == '1' }}
         env:
