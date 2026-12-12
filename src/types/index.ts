@@ -32,6 +32,8 @@ export interface UserProfile {
   deletionRequestedAt?: string;
   /** What was hidden when the deletion was requested, to put it back if the user restores the account. */
   deletionRestore?: { imamAvailability: AvailabilityState | null; activeMosqueIds: string[] };
+  /** Imams: false = no e-mail when a new mosque joins (the inbox message still comes). Default: on. */
+  mosqueAlertEmails?: boolean;
 }
 
 export interface ImamExperience {

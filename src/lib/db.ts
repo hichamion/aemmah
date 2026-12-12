@@ -877,3 +877,8 @@ export async function loadMemberConversations(max = 500): Promise<PlatformMessag
     .map((d) => ({ id: d.id, ...(d.data() as Omit<PlatformMessage, 'id'>) }))
     .filter((m) => m.senderType !== 'admin' && m.receiverType !== 'admin' && !m.participants.includes(ADMIN_INBOX));
 }
+
+/** Imam's switch «المساجد الجديدة بالبريد» (read by scripts/announce-new-mosques.mjs). */
+export async function setMosqueAlertEmails(uid: string, on: boolean) {
+  await updateDoc(doc(db, 'users', uid), { mosqueAlertEmails: on });
+}

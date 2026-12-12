@@ -8811,5 +8811,41 @@ export const DICT: Record<string, Entry> = {
   "fr": "Les messages et candidatures entre imams et mosquées sont visibles par l'expéditeur et le destinataire ; l'administration peut les consulter si nécessaire pour suivre les échanges, protéger les deux parties et prévenir les abus ou la fraude (art. 6(1)(f) RGPD : intérêt légitime). Ils ne sont jamais publiés ni transmis à un tiers.",
   "de": "Nachrichten und Bewerbungen zwischen Imamen und Moscheen sehen Absender und Empfänger; die Verwaltung kann sie bei Bedarf einsehen, um den Kontakt zu begleiten, beide Seiten zu schützen und Missbrauch oder Betrug zu verhindern (Art. 6 Abs. 1 lit. f DSGVO: berechtigtes Interesse). Sie werden weder veröffentlicht noch an Dritte weitergegeben.",
   "tr": "İmamlar ile camiler arasındaki mesajları ve başvuruları gönderen ve alıcı görür; yönetim, iletişimi takip etmek, her iki tarafı korumak ve kötüye kullanımı veya dolandırıcılığı önlemek için gerektiğinde bunları görebilir (GDPR md. 6(1)(f): meşru menfaat). Hiçbir zaman yayımlanmaz ve başka kimseye verilmez."
+ },
+ "ستصلك المساجد الجديدة بالبريد.": {
+  "en": "You will receive new mosques by e-mail.",
+  "fr": "Vous recevrez les nouvelles mosquées par e-mail.",
+  "de": "Sie erhalten neue Moscheen per E-Mail.",
+  "tr": "Yeni camiler size e-posta ile gönderilecek."
+ },
+ "أوقفنا رسائل المساجد الجديدة إلى بريدك. ستبقى تصلك في علبة الرسائل.": {
+  "en": "New-mosque e-mails are turned off. You will still get them in your inbox.",
+  "fr": "Les e-mails des nouvelles mosquées sont désactivés. Vous les recevrez toujours dans votre messagerie.",
+  "de": "E-Mails zu neuen Moscheen sind ausgeschaltet. Im Posteingang erhalten Sie sie weiterhin.",
+  "tr": "Yeni cami e-postaları kapatıldı. Mesaj kutunuza gelmeye devam edecek."
+ },
+ "تعذّر حفظ الاختيار، حاول مرة أخرى.": {
+  "en": "Could not save your choice, please try again.",
+  "fr": "Impossible d'enregistrer votre choix, veuillez réessayer.",
+  "de": "Ihre Auswahl konnte nicht gespeichert werden, bitte versuchen Sie es erneut.",
+  "tr": "Seçiminiz kaydedilemedi, lütfen tekrar deneyin."
+ },
+ "المساجد الجديدة بالبريد": {
+  "en": "New mosques by e-mail",
+  "fr": "Nouvelles mosquées par e-mail",
+  "de": "Neue Moscheen per E-Mail",
+  "tr": "Yeni camiler e-postayla"
+ },
+ "(رسالة إلى بريدك كلما انضمّ مسجد جديد)": {
+  "en": "(an e-mail whenever a new mosque joins)",
+  "fr": "(un e-mail à chaque nouvelle mosquée)",
+  "de": "(eine E-Mail, sobald eine neue Moschee beitritt)",
+  "tr": "(yeni bir cami katıldığında bir e-posta)"
+ },
+ "وإن كان ملفك كإمام منشوراً، نرسل إلى بريدك الإلكتروني رسالة كلما انضمّ مسجد جديد إلى المنصة. يمكنك إيقافها في أي وقت بإزالة علامة «المساجد الجديدة بالبريد» في علبة الرسائل، أو بالرد على الرسالة بكلمة «إيقاف».": {
+  "en": "If your imam profile is published, we send you an e-mail whenever a new mosque joins the platform. You can stop these at any time by unticking «New mosques by e-mail» in your inbox, or by replying to the e-mail with the word «stop».",
+  "fr": "Si votre profil d'imam est publié, nous vous envoyons un e-mail à chaque fois qu'une nouvelle mosquée rejoint la plateforme. Vous pouvez l'arrêter à tout moment en décochant « Nouvelles mosquées par e-mail » dans votre messagerie, ou en répondant à l'e-mail par le mot « stop ».",
+  "de": "Ist Ihr Imam-Profil veröffentlicht, senden wir Ihnen eine E-Mail, sobald eine neue Moschee der Plattform beitritt. Sie können das jederzeit beenden, indem Sie im Posteingang das Häkchen bei „Neue Moscheen per E-Mail“ entfernen oder auf die E-Mail mit dem Wort „Stopp“ antworten.",
+  "tr": "İmam profiliniz yayındaysa, platforma yeni bir cami katıldığında size bir e-posta göndeririz. Bunu istediğiniz zaman mesaj kutunuzdaki «Yeni camiler e-postayla» işaretini kaldırarak veya e-postayı «dur» kelimesiyle yanıtlayarak durdurabilirsiniz."
  }
 };

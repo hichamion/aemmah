@@ -36,6 +36,7 @@ import {
   setApplicationStatus,
   setImamApproval,
   setMosqueActive,
+  setMosqueAlertEmails,
   setMosqueApproval,
   updateImamAvailability,
   updateImamRamadan,
@@ -821,6 +822,16 @@ export default function App() {
     window.setTimeout(() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
 
+  const handleMosqueAlertEmails = async (on: boolean) => {
+    if (!uid) return;
+    try {
+      await setMosqueAlertEmails(uid, on);
+      showToast(on ? t('ستصلك المساجد الجديدة بالبريد.') : t('أوقفنا رسائل المساجد الجديدة إلى بريدك. ستبقى تصلك في علبة الرسائل.'));
+    } catch {
+      showToast(t('تعذّر حفظ الاختيار، حاول مرة أخرى.'), 'error');
+    }
+  };
+
   const inboxProps = {
     currentUid: uid ?? '',
     messages,
@@ -995,7 +1006,13 @@ export default function App() {
                 onViewMosque={setViewingMosque}
                 canSeeMosqueContacts={canSeeMosqueContacts}
                 onToast={showToast}
-                inbox={{ ...inboxProps, currentName: myImam?.name || displayName }}
+                inbox={{
+                  ...inboxProps,
+                  currentName: myImam?.name || displayName,
+                  alertEmails: uid && role === 'imam'
+                    ? { on: profile?.mosqueAlertEmails !== false, onChange: (on: boolean) => void handleMosqueAlertEmails(on) }
+                    : undefined,
+                }}
                 initialTab={imamPortalTab.tab}
                 onTabChange={setImamTabOpen}
                 tabRequest={imamPortalTab.seq}
