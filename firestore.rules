@@ -65,7 +65,9 @@ service cloud.firestore {
             && nonEmpty(incoming().displayName, 120)
             // «Delete my account» (restorable for a week): a date and what to show again on restore.
             && str(incoming().get('deletionRequestedAt', ''), 40)
-            && (incoming().get('deletionRestore', null) == null || incoming().deletionRestore is map));
+            && (incoming().get('deletionRestore', null) == null || incoming().deletionRestore is map)
+            // E-mails announcing new mosques (scripts/announce-new-mosques.mjs); false = turned off.
+            && incoming().get('mosqueAlertEmails', true) is bool);
       allow delete: if isAdmin() || (signedIn() && me() == userId);
     }
 

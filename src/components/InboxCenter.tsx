@@ -50,6 +50,8 @@ export interface InboxProps {
   onDeleteMessage: (messageId: string) => void;
   /** Admin only: sends one message to each recipient (e.g. "all imams") and reports once. */
   onBroadcast?: (msgs: NewMessage[]) => Promise<boolean>;
+  /** Imams: the switch for the e-mails announcing new mosques. */
+  alertEmails?: { on: boolean; onChange: (on: boolean) => void };
 }
 
 interface InboxCenterProps extends InboxProps {
@@ -114,6 +116,7 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
   onSendMessage,
   onMarkAsRead,
   onDeleteMessage,
+  alertEmails,
   onBroadcast,
   composeRequest,
   onComposeOpened,
@@ -357,6 +360,18 @@ export const InboxCenter: React.FC<InboxCenterProps> = ({
                 {t('حرصاً على سلامة الطرفين، قد تطّلع إدارة المنصة على المراسلات بين الأئمة والمساجد.')}{' '}
                 <a href="#/privacy" className="underline hover:text-slate-600">{t('سياسة الخصوصية')}</a>
               </p>
+            )}
+            {alertEmails && (
+              <label className="mt-1.5 inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={alertEmails.on}
+                  onChange={(e) => alertEmails.onChange(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                />
+                {t('المساجد الجديدة بالبريد')}
+                <span className="font-normal text-slate-400">{t('(رسالة إلى بريدك كلما انضمّ مسجد جديد)')}</span>
+              </label>
             )}
           </div>
         </div>
