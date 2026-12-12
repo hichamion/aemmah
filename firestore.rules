@@ -231,7 +231,7 @@ service cloud.firestore {
     function validMosque(d) {
       return d.keys().hasOnly(['ownerUid', 'mosqueName', 'legalName', 'country', 'city', 'fullAddress', 'lookingType',
                                'riwayaRequired', 'activeState', 'requirements', 'details', 'salaryAndBenefits',
-                               'housingProvided', 'photo', 'approvalStatus', 'createdAt', 'updatedAt'])
+                               'housingProvided', 'photo', 'approvalStatus', 'approvedAt', 'createdAt', 'updatedAt'])
         && nonEmpty(d.mosqueName, 150)
         && str(d.legalName, 200)
         && nonEmpty(d.country, 100)
@@ -245,7 +245,8 @@ service cloud.firestore {
         && str(d.salaryAndBenefits, 500)
         && d.housingProvided is bool
         && str(d.get('photo', ''), 200000)
-        && d.approvalStatus in ['pending', 'approved', 'rejected'];
+        && d.approvalStatus in ['pending', 'approved', 'rejected']
+        && str(d.get('approvedAt', ''), 40);
     }
 
     match /mosques/{mosqueId} {
@@ -264,7 +265,7 @@ service cloud.firestore {
             && validMosque(incoming()));
       allow update: if (isAdmin() && validMosque(incoming()))
         || (signedIn() && resource.data.ownerUid == me()
-            && !changedKeys().hasAny(['ownerUid', 'approvalStatus', 'createdAt'])
+            && !changedKeys().hasAny(['ownerUid', 'approvalStatus', 'approvedAt', 'createdAt'])
             && validMosque(incoming()));
       allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == me());
     }
@@ -314,8 +315,9 @@ service cloud.firestore {
 
     // ---------- messages ----------
     match /messages/{msgId} {
-      allow read: if signedIn() && (me() in resource.data.participants
-        || (isAdmin() && resource.data.receiverUid == 'admin'));
+      // Admins can read every conversation (the «متابعة التواصل» tab), to settle problems between an imam
+      // and a mosque; users are told so in the inbox and the privacy policy. They can't change or delete them.
+      allow read: if signedIn() && (me() in resource.data.participants || isAdmin());
       allow create: if signedIn()
         && incoming().keys().hasOnly(['participants', 'senderUid', 'senderType', 'senderName', 'receiverUid',
                                       'receiverType', 'receiverName', 'subject', 'content', 'sentAt', 'isRead',

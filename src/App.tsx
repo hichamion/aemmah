@@ -1051,6 +1051,7 @@ export default function App() {
                 onOpenImamAdd={handleOpenImamAdd}
                 onOpenMosqueAdd={handleOpenMosqueAdd}
                 inbox={{ ...inboxProps, currentName: 'إدارة منصة أئمة', onBroadcast: handleBroadcast }}
+                applications={applications}
                 onToast={showToast}
               />
             )}

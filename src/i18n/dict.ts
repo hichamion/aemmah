@@ -8793,5 +8793,23 @@ export const DICT: Record<string, Entry> = {
   "fr": "Agrandir l'image",
   "de": "Bild vergrößern",
   "tr": "Görseli büyüt"
+ },
+ "أنت مسؤول عن المعلومات والملفات والرسائل التي ترسلها، وعن امتلاك الحق في مشاركتها. قد تراجع الإدارة الملفات والإعلانات والبلاغات، وقد تطّلع على المراسلات وطلبات الترشح بين الأئمة والمساجد لحماية الطرفين، وقد ترفض المحتوى المخالف أو تزيله أو تتخذ إجراءً مناسباً لحماية المنصة ومستخدميها.": {
+  "en": "You are responsible for the information, files and messages you send, and for having the right to share them. The administration may review profiles, listings and reports, may read messages and applications between imams and mosques to protect both sides, and may reject or remove infringing content or take appropriate action to protect the platform and its users.",
+  "fr": "Vous êtes responsable des informations, fichiers et messages que vous envoyez, et du droit de les partager. L'administration peut examiner les profils, annonces et signalements, peut consulter les messages et candidatures entre imams et mosquées afin de protéger les deux parties, et peut refuser ou supprimer un contenu non conforme ou prendre toute mesure appropriée pour protéger la plateforme et ses utilisateurs.",
+  "de": "Sie sind für die Informationen, Dateien und Nachrichten verantwortlich, die Sie senden, und dafür, dass Sie sie teilen dürfen. Die Verwaltung kann Profile, Anzeigen und Meldungen prüfen, Nachrichten und Bewerbungen zwischen Imamen und Moscheen zum Schutz beider Seiten einsehen und rechtswidrige Inhalte ablehnen, entfernen oder andere geeignete Maßnahmen zum Schutz der Plattform und ihrer Nutzer ergreifen.",
+  "tr": "Gönderdiğiniz bilgi, dosya ve mesajlardan ve bunları paylaşma hakkına sahip olmaktan siz sorumlusunuz. Yönetim profilleri, ilanları ve şikâyetleri inceleyebilir, her iki tarafı korumak için imamlar ile camiler arasındaki mesajları ve başvuruları görebilir; kurallara aykırı içeriği reddedebilir, kaldırabilir veya platformu ve kullanıcılarını korumak için uygun önlemleri alabilir."
+ },
+ "حرصاً على سلامة الطرفين، قد تطّلع إدارة المنصة على المراسلات بين الأئمة والمساجد.": {
+  "en": "To protect both sides, the platform administration may read messages between imams and mosques.",
+  "fr": "Pour la sécurité des deux parties, l'administration de la plateforme peut consulter les échanges entre imams et mosquées.",
+  "de": "Zum Schutz beider Seiten kann die Plattformverwaltung Nachrichten zwischen Imamen und Moscheen einsehen.",
+  "tr": "Her iki tarafın güvenliği için platform yönetimi imamlar ile camiler arasındaki mesajları görebilir."
+ },
+ "الرسائل وطلبات الترشح بين الأئمة والمساجد يراها المرسل والمستقبل، وتطّلع عليها الإدارة عند الحاجة لمتابعة التواصل وحماية الطرفين ومنع الإساءة أو الاحتيال (المادة 6(1)(و) من اللائحة العامة لحماية البيانات: مصلحة مشروعة). لا تُنشر ولا تُعطى لأي جهة أخرى.": {
+  "en": "Messages and applications between imams and mosques are seen by the sender and the recipient; the administration may read them when needed to follow up on contacts, protect both sides and prevent abuse or fraud (Art. 6(1)(f) GDPR: legitimate interest). They are never published or passed on to anyone else.",
+  "fr": "Les messages et candidatures entre imams et mosquées sont visibles par l'expéditeur et le destinataire ; l'administration peut les consulter si nécessaire pour suivre les échanges, protéger les deux parties et prévenir les abus ou la fraude (art. 6(1)(f) RGPD : intérêt légitime). Ils ne sont jamais publiés ni transmis à un tiers.",
+  "de": "Nachrichten und Bewerbungen zwischen Imamen und Moscheen sehen Absender und Empfänger; die Verwaltung kann sie bei Bedarf einsehen, um den Kontakt zu begleiten, beide Seiten zu schützen und Missbrauch oder Betrug zu verhindern (Art. 6 Abs. 1 lit. f DSGVO: berechtigtes Interesse). Sie werden weder veröffentlicht noch an Dritte weitergegeben.",
+  "tr": "İmamlar ile camiler arasındaki mesajları ve başvuruları gönderen ve alıcı görür; yönetim, iletişimi takip etmek, her iki tarafı korumak ve kötüye kullanımı veya dolandırıcılığı önlemek için gerektiğinde bunları görebilir (GDPR md. 6(1)(f): meşru menfaat). Hiçbir zaman yayımlanmaz ve başka kimseye verilmez."
  }
 };

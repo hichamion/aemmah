@@ -16,6 +16,8 @@ import {
   where,
   writeBatch,
   addDoc,
+  orderBy,
+  limit,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { compressImage } from './image';
@@ -594,6 +596,7 @@ export async function saveMosque(params: {
       ...fields,
       ownerUid,
       approvalStatus: actorIsAdmin ? 'approved' : 'pending',
+      ...(actorIsAdmin ? { approvedAt: nowIso() } : {}),
       createdAt: nowIso(),
       updatedAt: nowIso(),
     });
@@ -609,7 +612,13 @@ export async function saveMosque(params: {
  */
 export async function setMosqueApproval(mosque: MosqueJob, status: 'approved' | 'rejected', adminUid: string) {
   const batch = writeBatch(db);
-  batch.update(doc(db, 'mosques', mosque.id), { approvalStatus: status, updatedAt: nowIso() });
+  // approvedAt: when it was first approved; the hourly job announces new mosques to the imams from it
+  // (scripts/announce-new-mosques.mjs), so approving again later doesn't announce it twice.
+  batch.update(doc(db, 'mosques', mosque.id), {
+    approvalStatus: status,
+    updatedAt: nowIso(),
+    ...(status === 'approved' && !mosque.approvedAt ? { approvedAt: nowIso() } : {}),
+  });
   if (status === 'approved' && mosque.ownerUid !== adminUid) {
     batch.update(doc(db, 'users', mosque.ownerUid), { verified: true });
   }
@@ -856,4 +865,15 @@ export function describeError(err: unknown): string {
   if (code.includes('billing-not-enabled') || code.includes('quota-exceeded'))
     return t('الدخول بالهاتف غير متاح حالياً (يتطلب تفعيل الرسائل في Firebase).');
   return t('حدث خطأ غير متوقع. حاول مرة أخرى.');
+}
+
+/**
+ * Admins only: the latest messages between imams and mosques (not the ones with the administration), for the
+ * «متابعة التواصل» tab. Read once on demand, not live, to keep Firestore reads low.
+ */
+export async function loadMemberConversations(max = 500): Promise<PlatformMessage[]> {
+  const snap = await getDocs(query(collection(db, 'messages'), orderBy('sentAt', 'desc'), limit(max)));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<PlatformMessage, 'id'>) }))
+    .filter((m) => m.senderType !== 'admin' && m.receiverType !== 'admin' && !m.participants.includes(ADMIN_INBOX));
 }
