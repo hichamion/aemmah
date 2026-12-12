@@ -285,7 +285,7 @@ export const HeroSection: React.FC<HeroSectionProps> = (props) => {
               cta={t('تصفّح الأئمة')}
               onOpen={onOpenImamList}
               secondary={currentRole === 'mosque' ? undefined : { label: currentRole === 'imam' ? t('تعديل ملفي') : t('التسجيل كإمام'), onClick: currentRole === 'imam' ? onOpenMyProfile : onOpenImamAddModal }}
-              photo="card-imams.jpg"
+              photo="card-imams-2.jpg"
               focus="72% 30%"
               icon={<Users className="w-6 h-6" />}
             />
