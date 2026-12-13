@@ -15,7 +15,7 @@ import {
   signOut,
   User,
 } from 'firebase/auth';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { auth, db, facebookProvider, googleProvider } from '../firebase';
 import { UserProfile, UserRole } from '../types';
 import { clearContactCache } from './db';
@@ -34,8 +34,18 @@ export interface AuthState {
   role: UserRole;
   /** False until auth + profile + admin status are known. */
   ready: boolean;
-  /** Signed in but no profile yet and not an admin → onboarding must be completed. */
+  /** Signed in, the server CONFIRMED there is no profile, not an admin → onboarding must be completed. */
   needsOnboarding: boolean;
+  /**
+   * Signed in but the profile could not be loaded (bad connection, blocked by the network…). Not the same as
+   * «no profile»: showing the onboarding then would try to overwrite an existing account (refused by the rules).
+   */
+  profileUnavailable: boolean;
+}
+
+/** Asks useAuthState to read the profile again from the server (e.g. onboarding found an existing account). */
+export function refreshProfile() {
+  window.dispatchEvent(new Event('aemmah-profile-refresh'));
 }
 
 /**
@@ -57,9 +67,12 @@ export function useAuthState(): AuthState {
   const [authReady, setAuthReady] = useState(false);
   // Each state remembers which uid it belongs to, so a stale value from a previous
   // account (or from "signed out") is never mistaken for the current one.
-  const [profileState, setProfileState] = useState<{ uid: string | null; profile: UserProfile | null }>({
+  // confirmed: the server answered (a profile, or certainly none). A snapshot from the local cache while offline
+  // says «no document» for an account that does exist, so it is not taken as «no profile».
+  const [profileState, setProfileState] = useState<{ uid: string | null; profile: UserProfile | null; confirmed: boolean }>({
     uid: null,
     profile: null,
+    confirmed: false,
   });
   const [adminState, setAdminState] = useState<{ uid: string | null; isAdmin: boolean }>({ uid: null, isAdmin: false });
 
@@ -78,16 +91,46 @@ export function useAuthState(): AuthState {
   useEffect(() => {
     if (!currentUid) return;
 
+    let cancelled = false;
+    const ref = doc(db, 'users', currentUid);
+    let retry: number | undefined;
+    let tries = 0;
+    // Reads the profile from the server; on failure tries again a few times (5 s, 10 s, 20 s…).
+    const fromServer = () => {
+      window.clearTimeout(retry);
+      getDocFromServer(ref)
+        .then((snap) => {
+          if (!cancelled) setProfileState({ uid: currentUid, profile: snap.exists() ? (snap.data() as UserProfile) : null, confirmed: true });
+        })
+        .catch((err) => {
+          console.error('[users] server read', err);
+          if (!cancelled && tries < 6) retry = window.setTimeout(fromServer, 5000 * 2 ** tries++);
+        });
+    };
     const unsub = onSnapshot(
-      doc(db, 'users', currentUid),
-      (snap) => setProfileState({ uid: currentUid, profile: snap.exists() ? (snap.data() as UserProfile) : null }),
+      ref,
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (snap.exists()) setProfileState({ uid: currentUid, profile: snap.data() as UserProfile, confirmed: true });
+        else if (!snap.metadata.fromCache) setProfileState({ uid: currentUid, profile: null, confirmed: true });
+        else {
+          // Offline: unknown yet. Keep a profile already loaded, and ask the server directly.
+          setProfileState((s) => (s.uid === currentUid && s.profile ? s : { uid: currentUid, profile: null, confirmed: false }));
+          fromServer();
+        }
+      },
       (err) => {
         console.error('[users]', err);
-        setProfileState({ uid: currentUid, profile: null });
+        setProfileState((s) => (s.uid === currentUid && s.profile ? s : { uid: currentUid, profile: null, confirmed: false }));
+        fromServer();
       }
     );
+    const onRefresh = () => {
+      tries = 0;
+      fromServer();
+    };
+    window.addEventListener('aemmah-profile-refresh', onRefresh);
 
-    let cancelled = false;
     const user = firebaseUser;
     (async () => {
       if (user && (await isAdminMailbox(user))) return true;
@@ -99,6 +142,8 @@ export function useAuthState(): AuthState {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(retry);
+      window.removeEventListener('aemmah-profile-refresh', onRefresh);
       unsub();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the user object only changes together with its uid
@@ -107,6 +152,7 @@ export function useAuthState(): AuthState {
   const profileReady = !currentUid || profileState.uid === currentUid;
   const adminReady = !currentUid || adminState.uid === currentUid;
   const profile = currentUid && profileState.uid === currentUid ? profileState.profile : null;
+  const profileConfirmed = !!currentUid && profileState.uid === currentUid && profileState.confirmed;
   const isAdmin = !!currentUid && adminState.uid === currentUid && adminState.isAdmin;
 
   const ready = authReady && profileReady && adminReady;
@@ -121,7 +167,8 @@ export function useAuthState(): AuthState {
     isAdmin,
     role,
     ready,
-    needsOnboarding: ready && !!firebaseUser && !isAdmin && !profile,
+    needsOnboarding: ready && !!firebaseUser && !isAdmin && !profile && profileConfirmed,
+    profileUnavailable: ready && !!firebaseUser && !isAdmin && !profile && !profileConfirmed,
   };
 }
 

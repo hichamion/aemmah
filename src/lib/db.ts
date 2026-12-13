@@ -6,6 +6,7 @@ import {
   doc,
   DocumentReference,
   getDoc,
+  getDocFromServer,
   getDocs,
   onSnapshot,
   query,
@@ -270,8 +271,16 @@ export function useContact<T extends ImamContact | MosqueContact>(
 // Users
 // ---------------------------------------------------------------------------
 
-export async function createUserProfile(profile: UserProfile) {
-  await setDoc(doc(db, 'users', profile.uid), profile);
+/**
+ * Creates the account's profile. If one already exists (the site could not read it, e.g. a bad connection, and
+ * showed the onboarding again), it is left as it is and 'exists' is returned: overwriting it is refused by the
+ * rules anyway («ليست لديك صلاحية»).
+ */
+export async function createUserProfile(profile: UserProfile): Promise<'created' | 'exists'> {
+  const ref = doc(db, 'users', profile.uid);
+  if ((await getDocFromServer(ref)).exists()) return 'exists';
+  await setDoc(ref, profile);
+  return 'created';
 }
 
 // ---------------------------------------------------------------------------
@@ -843,6 +852,7 @@ export async function deleteMyData(uid: string) {
 export function describeError(err: unknown): string {
   const code = (err as { code?: string })?.code || '';
   if (code.includes('permission-denied')) return t('ليست لديك صلاحية لتنفيذ هذا الإجراء.');
+  if (code.includes('resource-exhausted')) return t('المنصة تشهد إقبالاً كبيراً الآن، فتعذّر تحميل بعض البيانات. حاول مرة أخرى بعد قليل.');
   if (code.includes('unavailable') || code.includes('network')) return t('تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت.');
   if (code.includes('requires-recent-login')) return t('لأسباب أمنية، يرجى تسجيل الخروج ثم الدخول مجدداً وإعادة المحاولة.');
   if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) return t('تم إغلاق نافذة تسجيل الدخول قبل الإكمال.');

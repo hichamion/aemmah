@@ -8847,5 +8847,23 @@ export const DICT: Record<string, Entry> = {
   "fr": "Si votre profil d'imam est publié, nous vous envoyons un e-mail à chaque fois qu'une nouvelle mosquée rejoint la plateforme. Vous pouvez l'arrêter à tout moment en décochant « Nouvelles mosquées par e-mail » dans votre messagerie, ou en répondant à l'e-mail par le mot « stop ».",
   "de": "Ist Ihr Imam-Profil veröffentlicht, senden wir Ihnen eine E-Mail, sobald eine neue Moschee der Plattform beitritt. Sie können das jederzeit beenden, indem Sie im Posteingang das Häkchen bei „Neue Moscheen per E-Mail“ entfernen oder auf die E-Mail mit dem Wort „Stopp“ antworten.",
   "tr": "İmam profiliniz yayındaysa, platforma yeni bir cami katıldığında size bir e-posta göndeririz. Bunu istediğiniz zaman mesaj kutunuzdaki «Yeni camiler e-postayla» işaretini kaldırarak veya e-postayı «dur» kelimesiyle yanıtlayarak durdurabilirsiniz."
+ },
+ "حسابك موجود من قبل، وقد سجّلت الدخول إليه. إن لم تظهر بياناتك فأعد تحميل الصفحة.": {
+  "en": "Your account already exists and you are signed in. If your details don't appear, reload the page.",
+  "fr": "Votre compte existe déjà et vous êtes connecté. Si vos informations n'apparaissent pas, rechargez la page.",
+  "de": "Ihr Konto besteht bereits und Sie sind angemeldet. Falls Ihre Daten nicht erscheinen, laden Sie die Seite neu.",
+  "tr": "Hesabınız zaten var ve giriş yaptınız. Bilgileriniz görünmüyorsa sayfayı yenileyin."
+ },
+ "تعذّر تحميل حسابك بسبب ضعف الاتصال بالإنترنت. تحقّق من الاتصال ثم أعد تحميل الصفحة.": {
+  "en": "Your account could not be loaded because of a weak internet connection. Check your connection, then reload the page.",
+  "fr": "Impossible de charger votre compte en raison d'une connexion internet faible. Vérifiez la connexion, puis rechargez la page.",
+  "de": "Ihr Konto konnte wegen einer schwachen Internetverbindung nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.",
+  "tr": "Zayıf internet bağlantısı nedeniyle hesabınız yüklenemedi. Bağlantınızı kontrol edip sayfayı yenileyin."
+ },
+ "المنصة تشهد إقبالاً كبيراً الآن، فتعذّر تحميل بعض البيانات. حاول مرة أخرى بعد قليل.": {
+  "en": "The platform is very busy right now, so some data could not be loaded. Please try again shortly.",
+  "fr": "La plateforme connaît une forte affluence, certaines données n'ont pas pu être chargées. Réessayez dans un instant.",
+  "de": "Die Plattform ist gerade stark ausgelastet, einige Daten konnten nicht geladen werden. Bitte versuchen Sie es gleich noch einmal.",
+  "tr": "Platform şu anda çok yoğun, bazı veriler yüklenemedi. Lütfen birazdan tekrar deneyin."
  }
 };
