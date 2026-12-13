@@ -3,7 +3,7 @@ import { MosqueIcon } from './MosqueIcon';
 import type { User } from 'firebase/auth';
 import { X, CheckCircle2, Lock, ArrowLeft, Loader2, MailCheck, ShieldCheck } from 'lucide-react';
 import { createUserProfile, nowIso } from '../lib/db';
-import { isEmailConfirmedNow, resendVerificationEmail, signInWith, signOutUser } from '../lib/auth';
+import { isEmailConfirmedNow, resendVerificationEmail, refreshProfile, signInWith, signOutUser } from '../lib/auth';
 import { DEFAULT_IMAM_SILHOUETTE_AVATAR } from '../utils/helpers';
 import { LogoMark } from './Logo';
 import { useDialog } from '../lib/useDialog';
@@ -94,7 +94,7 @@ export const AuthOnboardingModal: React.FC<AuthOnboardingModalProps> = ({
     setLoading(true);
     try {
       const providerId = firebaseUser.providerData[0]?.providerId || '';
-      await createUserProfile({
+      const result = await createUserProfile({
         uid: firebaseUser.uid,
         email: firebaseUser.email || '',
         displayName: name.slice(0, 120),
@@ -111,6 +111,13 @@ export const AuthOnboardingModal: React.FC<AuthOnboardingModalProps> = ({
         createdAt: nowIso(),
         privacyAcceptedAt: nowIso(),
       });
+      if (result === 'exists') {
+        // The account already had a profile that the site could not read (bad connection): keep it as it is.
+        refreshProfile();
+        onClose();
+        onInfo(t('حسابك موجود من قبل، وقد سجّلت الدخول إليه. إن لم تظهر بياناتك فأعد تحميل الصفحة.'));
+        return;
+      }
       onClose();
       onOnboardingComplete(selectedRole);
     } catch (err) {
