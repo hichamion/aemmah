@@ -8859,5 +8859,11 @@ export const DICT: Record<string, Entry> = {
   "fr": "Impossible de charger votre compte en raison d'une connexion internet faible. Vérifiez la connexion, puis rechargez la page.",
   "de": "Ihr Konto konnte wegen einer schwachen Internetverbindung nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.",
   "tr": "Zayıf internet bağlantısı nedeniyle hesabınız yüklenemedi. Bağlantınızı kontrol edip sayfayı yenileyin."
+ },
+ "المنصة تشهد إقبالاً كبيراً الآن، فتعذّر تحميل بعض البيانات. حاول مرة أخرى بعد قليل.": {
+  "en": "The platform is very busy right now, so some data could not be loaded. Please try again shortly.",
+  "fr": "La plateforme connaît une forte affluence, certaines données n'ont pas pu être chargées. Réessayez dans un instant.",
+  "de": "Die Plattform ist gerade stark ausgelastet, einige Daten konnten nicht geladen werden. Bitte versuchen Sie es gleich noch einmal.",
+  "tr": "Platform şu anda çok yoğun, bazı veriler yüklenemedi. Lütfen birazdan tekrar deneyin."
  }
 };

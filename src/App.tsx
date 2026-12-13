@@ -258,10 +258,16 @@ export default function App() {
   useEffect(() => {
     if (!data.error) return;
     // Admins get the exact source and Firestore error code to make problems diagnosable.
+    // resource-exhausted: the database's daily free quota is used up (Spark plan); it renews at midnight Pacific time.
+    const quota = data.error.code.includes('resource-exhausted');
     showToast(
       role === 'admin'
-        ? `تعذر تحميل «${data.error.source}» (${data.error.code}). إن كان الرمز permission-denied فانشر قواعد الأمان: npm run deploy:rules`
-        : t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'),
+        ? quota
+          ? 'انتهت حصة القراءة اليومية المجانية لقاعدة البيانات (خطة Spark). تتجدد تلقائياً عند منتصف الليل بتوقيت كاليفورنيا (التاسعة صباحاً بتوقيت ألمانيا)، أو فعّل خطة Blaze في Firebase لتفادي ذلك.'
+          : `تعذر تحميل «${data.error.source}» (${data.error.code}).`
+        : quota
+          ? t('المنصة تشهد إقبالاً كبيراً الآن، فتعذّر تحميل بعض البيانات. حاول مرة أخرى بعد قليل.')
+          : t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'),
       'error'
     );
   }, [data.error, role, showToast]);
