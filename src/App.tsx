@@ -80,6 +80,7 @@ import { newsById } from './data/news';
 import { WelcomeTour, shouldShowTour } from './components/WelcomeTour';
 import type { GuideTab } from './components/GuidePage';
 import { t } from './i18n';
+import { publicSnapshotEnabled } from './lib/publicSnapshot';
 
 // Loaded on demand: the statistics page pulls in the charts library, and the admin panel is for admins only.
 const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -165,15 +166,15 @@ export default function App() {
   const [guideTab, setGuideTab] = useState<GuideTab | undefined>(initial.guideTab);
   const [requestedImams, setRequestedImams] = useState(false);
   const [requestedMosques, setRequestedMosques] = useState(false);
-  const directImam = !uid && !!sharedImamId && !requestedImams;
-  const directMosque = !uid && !!sharedMosqueId && !requestedMosques;
+  const directImam = !publicSnapshotEnabled && !uid && !!sharedImamId && !requestedImams;
+  const directMosque = !publicSnapshotEnabled && !uid && !!sharedMosqueId && !requestedMosques;
   const needsImams = (currentView === 'mosque' && !directImam) || currentView === 'dashboard';
   const needsMosques = (currentView === 'imam' && !directMosque) || currentView === 'dashboard';
   const loadImams = ready && (!!uid || requestedImams || needsImams);
   const loadMosques = ready && (!!uid || requestedMosques || needsMosques);
   const data = usePlatformData(uid, role, loadImams, loadMosques);
   const { imams, mosques, applications, messages, reports, feedback } = data;
-  const publicCounts = usePublicCatalogCounts(ready && !uid);
+  const publicCounts = usePublicCatalogCounts(ready && (!uid || (role !== 'admin' && publicSnapshotEnabled)));
 
   useEffect(() => {
     if (!ready || uid) return;
@@ -303,7 +304,7 @@ export default function App() {
   useEffect(() => {
     if (!ready || !directImam || !sharedImamId) return;
     return onSnapshot(doc(db, 'imams', sharedImamId), (snap) => {
-      if (snap.exists() && snap.data().approvalStatus === 'approved') {
+      if (snap.exists() && snap.data().approvalStatus === 'approved' && snap.data().availabilityState !== 'paused') {
         setViewingImamFull({ ...snap.data(), id: snap.id } as ImamProfile);
       } else {
         setViewingImamFull(null);
@@ -321,7 +322,7 @@ export default function App() {
   useEffect(() => {
     if (!ready || !directMosque || !sharedMosqueId) return;
     return onSnapshot(doc(db, 'mosques', sharedMosqueId), (snap) => {
-      if (snap.exists() && snap.data().approvalStatus === 'approved') {
+      if (snap.exists() && snap.data().approvalStatus === 'approved' && snap.data().activeState !== 'closed') {
         setViewingMosque({ ...snap.data(), id: snap.id } as MosqueJob);
       } else {
         setViewingMosque(null);
@@ -350,10 +351,11 @@ export default function App() {
     [mosques, uid, role]
   );
 
-  const activeMosquesCount = loadMosques
+  const useCachedCounts = publicSnapshotEnabled && role !== 'admin' && !!publicCounts.counts;
+  const activeMosquesCount = loadMosques && !useCachedCounts
     ? approvedMosques.filter((m) => m.activeState !== 'closed').length
     : publicCounts.counts?.mosques ?? 0;
-  const activeImamsCount = loadImams
+  const activeImamsCount = loadImams && !useCachedCounts
     ? approvedImams.filter((i) => i.availabilityState !== 'paused').length
     : publicCounts.counts?.imams ?? 0;
   const pendingApprovalsCount =
@@ -362,8 +364,8 @@ export default function App() {
         mosques.filter((m) => m.approvalStatus === 'pending').length
       : 0;
   const isIncoming = (m: { receiverUid: string }) => m.receiverUid === uid || (role === 'admin' && m.receiverUid === 'admin');
-  const approvedImamCount = loadImams ? approvedImams.length : publicCounts.counts?.approvedImams ?? 0;
-  const approvedMosqueCount = loadMosques ? approvedMosques.length : publicCounts.counts?.approvedMosques ?? 0;
+  const approvedImamCount = loadImams && !useCachedCounts ? approvedImams.length : publicCounts.counts?.approvedImams ?? 0;
+  const approvedMosqueCount = loadMosques && !useCachedCounts ? approvedMosques.length : publicCounts.counts?.approvedMosques ?? 0;
   const showStats = role === 'admin' || approvedImamCount + approvedMosqueCount >= MIN_ITEMS_FOR_STATS;
   const totalUnreadMessages = messages.filter((m) => !m.isRead && isIncoming(m)).length;
 
@@ -446,9 +448,13 @@ export default function App() {
   const [reportTarget, setReportTarget] = useState<{ type: 'imam' | 'mosque'; id: string; name: string } | null>(null);
 
   // Keep the open profile in sync with live data.
-  const liveViewingImam = viewingImamFull ? imams.find((i) => i.id === viewingImamFull.id) ?? viewingImamFull : null;
+  const liveViewingImam = viewingImamFull ? imams.find((i) => i.id === viewingImamFull.id) ?? (loadImams ? null : viewingImamFull) : null;
 
-  const liveViewingMosque = viewingMosque ? mosques.find((m) => m.id === viewingMosque.id) ?? viewingMosque : null;
+  const liveViewingMosque = viewingMosque ? mosques.find((m) => m.id === viewingMosque.id) ?? (loadMosques ? null : viewingMosque) : null;
+  const liveApplyingMosque = applyingMosque ? mosques.find((m) => m.id === applyingMosque.id) ?? (loadMosques ? null : applyingMosque) : null;
+  const liveInterviewImam = interviewTarget?.imam && imams.find((i) => i.id === interviewTarget.imam?.id);
+  const liveInterviewTarget = interviewTarget?.imam && !interviewTarget.application && loadImams
+    ? (liveInterviewImam ? { ...interviewTarget, imam: liveInterviewImam } : null) : interviewTarget;
 
   const closeImamProfile = () => {
     setViewingImamFull(null);
@@ -509,12 +515,12 @@ export default function App() {
     }
   };
 
-  // «Delete my account»: hidden at once, deleted for good after ACCOUNT_DELETION_GRACE_DAYS (restorable until then).
+  // «Delete my account»: deleted for good after ACCOUNT_DELETION_GRACE_DAYS (restorable until then).
   const handleDeleteAccount = async () => {
     if (!uid) return;
     const due = formatDeletionDate(accountDeletionDate(new Date().toISOString()));
     const ok = window.confirm(
-      t('سيُخفى ملفك وإعلاناتك فوراً، ويُحذف حسابك وكل بياناته نهائياً بعد {n} أيام ({due}).', { n: ACCOUNT_DELETION_GRACE_DAYS, due }) + '\n' +
+      t('قد يستغرق اختفاء ملفك وإعلاناتك العامة حتى ساعة واحدة، ويُحذف حسابك وكل بياناته نهائياً بعد {n} أيام ({due}).', { n: ACCOUNT_DELETION_GRACE_DAYS, due }) + '\n' +
         t('إن غيّرت رأيك قبل ذلك، فسجّل الدخول واضغط «استرجاع حسابي».\n\nهل تريد حذف حسابك؟')
     );
     if (!ok) return;
@@ -540,7 +546,9 @@ export default function App() {
 
   const handleDeleteAccountNow = async () => {
     if (!uid) return;
-    if (!window.confirm(t('سيُحذف حسابك وكل بياناته الآن نهائياً ولا يمكن التراجع. متابعة؟'))) return;
+    if (!window.confirm(
+      `${t('سيُحذف حسابك وكل بياناته الآن نهائياً ولا يمكن التراجع. متابعة؟')}\n${t('قد تبقى نسخة ملفك وإعلاناتك العامة ظاهرة حتى ساعة واحدة.')}`
+    )) return;
     try {
       // Sign-in confirmation first: if it fails or is cancelled, nothing has been deleted yet.
       await reauthenticate();
@@ -759,10 +767,10 @@ export default function App() {
   };
 
   const handleConfirmApply = async (note: string) => {
-    if (!uid || !myImam || !applyingMosque) return;
+    if (!uid || !myImam || !liveApplyingMosque) return;
     try {
-      await applyToMosque(applyingMosque, myImam, uid, note);
-      showToast(t('تم إرسال طلب الترشح إلى ({name}).', { name: applyingMosque.mosqueName }));
+      await applyToMosque(liveApplyingMosque, myImam, uid, note);
+      showToast(t('تم إرسال طلب الترشح إلى ({name}).', { name: liveApplyingMosque.mosqueName }));
       setApplyingMosque(null);
     } catch (err) {
       showError(err);
@@ -1338,14 +1346,14 @@ export default function App() {
       />
 
       <ApplyModal
-        mosque={applyingMosque}
+        mosque={liveApplyingMosque}
         imam={myImam}
         onClose={() => setApplyingMosque(null)}
         onConfirmApply={handleConfirmApply}
       />
 
       <InterviewModal
-        target={interviewTarget}
+        target={liveInterviewTarget}
         myMosques={myMosques.filter((m) => m.approvalStatus === 'approved')}
         imams={approvedImams}
         onClose={() => setInterviewTarget(null)}

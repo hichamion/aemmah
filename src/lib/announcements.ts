@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
+import { publicSnapshotEnabled, usePublicSnapshot } from './publicSnapshot';
 
 /**
  * Announcements of the home banner, managed by admins («إعلانات الواجهة»).
@@ -38,10 +39,14 @@ export const TARGETS: { value: AnnouncementTarget; label: string }[] = [
 
 const now = () => new Date().toISOString();
 
-export function useAnnouncements() {
+export function useAnnouncements(all = false) {
   const [items, setItems] = useState<Announcement[]>([]);
   const [showDefaults, setShowDefaults] = useState(true);
+  const cached = !all && publicSnapshotEnabled;
+  const home = usePublicSnapshot('home', cached);
+  const fallback = cached && !!home.error && !home.snapshot;
   useEffect(() => {
+    if (cached && !fallback) return;
     const a = onSnapshot(
       collection(db, 'announcements'),
       (s) => setItems(s.docs.map((d) => ({ ...(d.data() as Omit<Announcement, 'id'>), id: d.id })).sort((x, y) => x.order - y.order)),
@@ -56,8 +61,10 @@ export function useAnnouncements() {
       a();
       b();
     };
-  }, []);
-  return { items, showDefaults };
+  }, [cached, fallback]);
+  return cached && !fallback
+    ? { items: [...(home.snapshot?.announcements ?? [])].sort((a, b) => a.order - b.order), showDefaults: home.snapshot?.showDefaults ?? true }
+    : { items, showDefaults };
 }
 
 export async function createAnnouncement(input: AnnouncementInput) {

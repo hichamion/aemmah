@@ -27,22 +27,26 @@ function harness(countValues = [49, 1, 4, 2], cacheResponse, code) {
   const effects = [];
   const states = [];
   const subscriptions = [];
+  const callbacks = [];
   const counts = [];
+  let stateIndex = 0;
   const react = {
     useState(initial) {
-      const index = states.length;
-      states.push(initial);
-      return [initial, (value) => { states[index] = value; }];
+      const index = stateIndex++;
+      if (index >= states.length) states.push(initial);
+      return [states[index], (value) => { states[index] = value; }];
     },
     useEffect(effect) { effects.push(effect); },
+    useMemo(factory) { return factory(); },
   };
   const firestore = {
     collection: (_db, name) => ({ type: 'query', name, filters: [] }),
     doc: (_db, name, id) => ({ type: 'document', name, id }),
     where: (field, op, value) => ({ field, op, value }),
     query: (source, ...filters) => ({ ...source, filters: [...source.filters, ...filters] }),
-    onSnapshot(source) {
+    onSnapshot(source, options, onData) {
       subscriptions.push(source);
+      callbacks.push(onData);
       return () => {};
     },
     getCountFromServer(source) {
@@ -69,6 +73,9 @@ function harness(countValues = [49, 1, 4, 2], cacheResponse, code) {
     setTimeout,
     clearTimeout,
     fetch: async () => cacheResponse,
+    URL,
+    document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+    window: { addEventListener() {}, removeEventListener() {} },
     require(name) {
       if (!(name in modules)) throw new Error(`Unexpected dependency: ${name}`);
       return modules[name];
@@ -81,7 +88,9 @@ function harness(countValues = [49, 1, 4, 2], cacheResponse, code) {
     states,
     counts,
     subscriptions,
-    runEffects() { effects.forEach((effect) => effect()); },
+    callbacks,
+    render(fn) { stateIndex = 0; return fn(); },
+    runEffects() { return effects.splice(0).map((effect) => effect()); },
   };
 }
 
@@ -168,4 +177,52 @@ test('setting the cache URL to off restores direct Firestore counts', async () =
   await new Promise(setImmediate);
   assert.equal(h.counts.length, 4);
   assert.equal(h.states[0].imams, 48);
+});
+
+test('cached catalogs avoid public listeners and merge the live unpublished owner profile', async () => {
+  const snapshot = { generatedAt: Date.now(), imams: [{ id: 'public', name: 'Public' }, { id: 'user-id', name: 'Old' }], mosques: [] };
+  const h = harness(undefined, { ok: true, json: async () => snapshot });
+  const render = () => h.render(() => h.api.usePlatformData('user-id', 'imam', true, true));
+  render();
+  const cleanups = h.runEffects();
+  const source = h.subscriptions.findIndex((s) => s.name === 'imams');
+  assert.equal(h.subscriptions.filter((s) => s.name === 'imams').length, 1);
+  assert.equal(h.subscriptions[source].type, 'document');
+  assert.equal(h.subscriptions.filter((s) => s.name === 'mosques').length, 0);
+  h.callbacks[source]({ metadata: { fromCache: false }, exists: () => true, id: 'user-id', data: () => ({ name: 'Owner', approvalStatus: 'pending' }) });
+  await new Promise(setImmediate);
+  assert.deepEqual(Array.from(render().imams, (i) => i.name).sort(), ['Owner', 'Public']);
+  cleanups.forEach((cleanup) => cleanup?.());
+});
+
+test('admins retain live full catalog listeners when the public cache is enabled', () => {
+  const h = harness(undefined, { ok: true, json: async () => ({}) });
+  h.api.usePlatformData('admin-id', 'admin', true, true);
+  h.runEffects();
+  assert.equal(h.subscriptions.find((s) => s.name === 'imams').filters.length, 0);
+  assert.equal(h.subscriptions.find((s) => s.name === 'mosques').filters.length, 0);
+});
+
+test('a failed public cache falls back to approved Firestore catalog listeners', async () => {
+  const h = harness(undefined, { ok: false, status: 503 });
+  const render = () => h.render(() => h.api.usePlatformData(null, 'visitor', true, true));
+  render();
+  const cleanup = h.runEffects();
+  assert.equal(h.subscriptions.length, 0);
+  await new Promise(setImmediate);
+  render();
+  const fallbackCleanup = h.runEffects();
+  assert.deepEqual(h.subscriptions.map((s) => s.name), ['imams', 'mosques']);
+  assert.equal(h.subscriptions.every((s) => s.filters[0].value === 'approved'), true);
+  const docs = (entries, fromCache) => ({
+    metadata: { fromCache },
+    forEach(fn) { entries.forEach(([id, data]) => fn({ id, data: () => data })); },
+  });
+  h.callbacks[0](docs([['visible', { availabilityState: 'available_now' }], ['paused', { availabilityState: 'paused' }]], false));
+  h.callbacks[1](docs([['open', { activeState: 'active' }], ['closed', { activeState: 'closed' }]], false));
+  assert.deepEqual(Array.from(render().imams, (i) => i.id), ['visible']);
+  assert.deepEqual(Array.from(render().mosques, (m) => m.id), ['open']);
+  h.callbacks[0](docs([['visible', { availabilityState: 'available_now' }]], true));
+  assert.equal(render().imams.length, 0);
+  cleanup.concat(fallbackCleanup).forEach((fn) => fn?.());
 });

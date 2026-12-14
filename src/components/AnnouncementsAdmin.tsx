@@ -17,7 +17,7 @@ const EMPTY: AnnouncementInput = { chip: '', title: '', text: '', cta: '', targe
 
 /** «إعلانات الواجهة»: the admin writes, orders, hides and deletes the slides of the home banner. */
 export const AnnouncementsAdmin: React.FC<{ onDone: (m: string) => void; onError: (m: string) => void }> = ({ onDone, onError }) => {
-  const { items, showDefaults } = useAnnouncements();
+  const { items, showDefaults } = useAnnouncements(true);
   const [editing, setEditing] = useState<{ id: string | null; data: AnnouncementInput } | null>(null);
   const [busy, setBusy] = useState(false);
 

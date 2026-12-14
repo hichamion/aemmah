@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, getDocs, onSnapshot, query, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { nowIso } from './db';
+import { publicSnapshotEnabled, usePublicSnapshot } from './publicSnapshot';
 
 /*
  * «What they said about Aemmah»: opinions sent by imams, mosques and visitors. Every opinion is saved as
@@ -93,7 +94,11 @@ const sortNewest = (a: Testimonial, b: Testimonial) =>
 /** Approved opinions (public). `all` = every opinion, for the admin panel. */
 export function useTestimonials(all = false): { items: Testimonial[]; loaded: boolean } {
   const [state, setState] = useState<{ items: Testimonial[]; loaded: boolean }>({ items: [], loaded: false });
+  const cached = !all && publicSnapshotEnabled;
+  const home = usePublicSnapshot('home', cached);
+  const fallback = cached && !!home.error && !home.snapshot;
   useEffect(() => {
+    if (cached && !fallback) return;
     const col = collection(db, 'testimonials');
     const q = all ? col : query(col, where('status', '==', 'approved'));
     return onSnapshot(
@@ -101,8 +106,10 @@ export function useTestimonials(all = false): { items: Testimonial[]; loaded: bo
       (snap) => setState({ items: snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Testimonial, 'id'>) })).sort(sortNewest), loaded: true }),
       () => setState({ items: [], loaded: true })
     );
-  }, [all]);
-  return state;
+  }, [all, cached, fallback]);
+  return cached && !fallback
+    ? { items: [...(home.snapshot?.testimonials ?? [])].sort(sortNewest), loaded: !!home.snapshot || !!home.error }
+    : state;
 }
 
 export const setTestimonialStatus = (id: string, status: TestimonialStatus) => updateDoc(doc(db, 'testimonials', id), { status });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   collection,
   deleteDoc,
@@ -43,6 +43,7 @@ import {
   UserRole,
 } from '../types';
 import { t } from '../i18n';
+import { publicSnapshotEnabled, usePublicSnapshot } from './publicSnapshot';
 
 export const nowIso = () => new Date().toISOString();
 
@@ -60,7 +61,8 @@ type Source = Query | DocumentReference;
 function subscribeMerged<T extends { id: string }>(
   sources: Source[],
   onData: (items: T[]) => void,
-  onError: (err: Error) => void
+  onError: (err: Error) => void,
+  requireServer = false
 ): Unsubscribe {
   if (sources.length === 0) {
     onData([]);
@@ -68,6 +70,7 @@ function subscribeMerged<T extends { id: string }>(
   }
   const buckets: Map<string, T>[] = sources.map(() => new Map());
   const received = sources.map(() => false);
+  const timers: ReturnType<typeof setTimeout>[] = [];
 
   const emit = () => {
     if (!received.every(Boolean)) return;
@@ -83,10 +86,29 @@ function subscribeMerged<T extends { id: string }>(
       onError(err);
       emit();
     };
+    const accept = (fromCache: boolean) => {
+      if (!requireServer) return true;
+      clearTimeout(timers[idx]);
+      if (fromCache) {
+        buckets[idx] = new Map();
+        received[idx] = true;
+        emit();
+        return false;
+      }
+      timers[idx] = setTimeout(() => {
+        buckets[idx] = new Map();
+        received[idx] = true;
+        onError(new Error('Firestore public data expired; reconnect to refresh'));
+        emit();
+      }, 59 * 60 * 1000);
+      return true;
+    };
     if (src.type === 'document') {
       return onSnapshot(
         src as DocumentReference,
+        { includeMetadataChanges: requireServer },
         (snap) => {
+          if (!accept(snap.metadata.fromCache)) return;
           const m = new Map<string, T>();
           if (snap.exists()) m.set(snap.id, { ...(snap.data() as object), id: snap.id } as T);
           buckets[idx] = m;
@@ -98,7 +120,9 @@ function subscribeMerged<T extends { id: string }>(
     }
     return onSnapshot(
       src as Query,
+      { includeMetadataChanges: requireServer },
       (snap) => {
+        if (!accept(snap.metadata.fromCache)) return;
         const m = new Map<string, T>();
         snap.forEach((d) => m.set(d.id, { ...(d.data() as object), id: d.id } as T));
         buckets[idx] = m;
@@ -109,7 +133,10 @@ function subscribeMerged<T extends { id: string }>(
     );
   });
 
-  return () => unsubs.forEach((u) => u());
+  return () => {
+    timers.forEach(clearTimeout);
+    unsubs.forEach((u) => u());
+  };
 }
 
 const byDesc = <T,>(key: (x: T) => string | undefined) => (a: T, b: T) =>
@@ -217,37 +244,46 @@ export function usePlatformData(uid: string | null, role: UserRole, loadImams = 
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [error, setError] = useState<PlatformData['error']>(null);
-  const sourceKey = `${uid ?? ''}:${role}`;
+  const cachedCatalog = role !== 'admin' && publicSnapshotEnabled;
+  const catalog = usePublicSnapshot('catalog', cachedCatalog && (loadImams || loadMosques));
+  const cacheFallback = cachedCatalog && !!catalog.error && !catalog.snapshot;
+  const sourceKey = `${uid ?? ''}:${role}:${cacheFallback ? 'live' : 'normal'}`;
 
   useEffect(() => {
     if (!loadImams) return;
     const isAdmin = role === 'admin';
     const col = collection(db, 'imams');
-    const sources: Source[] = isAdmin ? [col] : [query(col, where('approvalStatus', '==', 'approved'))];
+    const sources: Source[] = isAdmin ? [col] : cachedCatalog && !cacheFallback ? [] : [query(col, where('approvalStatus', '==', 'approved'))];
     if (!isAdmin && uid && role === 'imam') sources.push(doc(db, 'imams', uid));
     return subscribeMerged<ImamProfile>(sources, (items) => {
-      setImamResult({ key: sourceKey, items: items.sort(byDesc((i) => i.createdAt)) });
+      const visible = cachedCatalog && cacheFallback
+        ? items.filter((item) => item.availabilityState !== 'paused' || (role === 'imam' && item.id === uid))
+        : items;
+      setImamResult({ key: sourceKey, items: visible.sort(byDesc((i) => i.createdAt)) });
     }, (err) => {
       if ((auth.currentUser?.uid ?? null) !== uid) return;
       console.error('[Firestore] الأئمة:', err);
       setError({ source: 'الأئمة', code: (err as { code?: string }).code || err.message });
-    });
-  }, [uid, role, sourceKey, loadImams]);
+    }, cacheFallback);
+  }, [uid, role, sourceKey, loadImams, cachedCatalog, cacheFallback]);
 
   useEffect(() => {
     if (!loadMosques) return;
     const isAdmin = role === 'admin';
     const col = collection(db, 'mosques');
-    const sources: Source[] = isAdmin ? [col] : [query(col, where('approvalStatus', '==', 'approved'))];
+    const sources: Source[] = isAdmin ? [col] : cachedCatalog && !cacheFallback ? [] : [query(col, where('approvalStatus', '==', 'approved'))];
     if (!isAdmin && uid && role === 'mosque') sources.push(query(col, where('ownerUid', '==', uid)));
     return subscribeMerged<MosqueJob>(sources, (items) => {
-      setMosqueResult({ key: sourceKey, items: items.sort(byDesc((m) => m.createdAt)) });
+      const visible = cachedCatalog && cacheFallback
+        ? items.filter((item) => item.activeState !== 'closed' || (role === 'mosque' && item.ownerUid === uid))
+        : items;
+      setMosqueResult({ key: sourceKey, items: visible.sort(byDesc((m) => m.createdAt)) });
     }, (err) => {
       if ((auth.currentUser?.uid ?? null) !== uid) return;
       console.error('[Firestore] المساجد:', err);
       setError({ source: 'المساجد', code: (err as { code?: string }).code || err.message });
-    });
-  }, [uid, role, sourceKey, loadMosques]);
+    }, cacheFallback);
+  }, [uid, role, sourceKey, loadMosques, cachedCatalog, cacheFallback]);
 
   useEffect(() => {
     const isAdmin = role === 'admin';
@@ -286,14 +322,25 @@ export function usePlatformData(uid: string | null, role: UserRole, loadImams = 
     return () => unsubs.forEach((u) => u());
   }, [uid, role]);
 
+  const merge = <T extends { id: string }>(publicItems: T[], ownItems: T[]) =>
+    Array.from(new Map([...publicItems, ...ownItems].map((item) => [item.id, item])).values());
+  const imams = useMemo(() => {
+    const own = loadImams && imamResult?.key === sourceKey ? imamResult.items : [];
+    return cachedCatalog && loadImams ? merge(catalog.snapshot?.imams ?? [], own).sort(byDesc((i) => i.createdAt)) : own;
+  }, [loadImams, imamResult, sourceKey, cachedCatalog, catalog.snapshot]);
+  const mosques = useMemo(() => {
+    const own = loadMosques && mosqueResult?.key === sourceKey ? mosqueResult.items : [];
+    return cachedCatalog && loadMosques ? merge(catalog.snapshot?.mosques ?? [], own).sort(byDesc((m) => m.createdAt)) : own;
+  }, [loadMosques, mosqueResult, sourceKey, cachedCatalog, catalog.snapshot]);
   return {
-    imams: loadImams && imamResult?.key === sourceKey ? imamResult.items : [],
-    mosques: loadMosques && mosqueResult?.key === sourceKey ? mosqueResult.items : [],
+    imams,
+    mosques,
     applications,
     messages,
     reports,
     feedback,
-    loading: (loadImams && imamResult?.key !== sourceKey) || (loadMosques && mosqueResult?.key !== sourceKey),
+    loading: (loadImams && imamResult?.key !== sourceKey) || (loadMosques && mosqueResult?.key !== sourceKey)
+      || (cachedCatalog && (loadImams || loadMosques) && !catalog.snapshot && !catalog.error),
     error,
   };
 }

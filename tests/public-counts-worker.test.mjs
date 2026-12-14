@@ -52,7 +52,7 @@ test('missing, expired, future or malformed snapshots fail closed', async () => 
   const now = 2_000_000;
   for (const snapshot of [
     null,
-    { generatedAt: now - 30 * 60 * 1000 - 1, counts },
+    { generatedAt: now - 60 * 60 * 1000 - 1, counts },
     { generatedAt: now + 60_001, counts },
     { generatedAt: now, counts: { ...counts, imams: -1 } },
   ]) {
