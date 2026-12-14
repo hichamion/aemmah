@@ -127,37 +127,74 @@ export interface PlatformData {
   error: { source: string; code: string } | null;
 }
 
+interface PublicCatalogCounts {
+  imams: number;
+  mosques: number;
+  approvedImams: number;
+  approvedMosques: number;
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+async function cachedPublicCounts(): Promise<PublicCatalogCounts | null> {
+  const url = import.meta.env.VITE_PUBLIC_COUNTS_URL;
+  if (!url || url === 'off') return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const snapshot: unknown = await response.json();
+    if (!snapshot || typeof snapshot !== 'object' || !('counts' in snapshot)) throw new Error('Invalid snapshot');
+    const counts = snapshot.counts;
+    if (!counts || typeof counts !== 'object') throw new Error('Invalid counts');
+    if (!('imams' in counts) || !('mosques' in counts) || !('approvedImams' in counts) || !('approvedMosques' in counts)) {
+      throw new Error('Missing counts');
+    }
+    const { imams, mosques, approvedImams, approvedMosques } = counts;
+    if (!isCount(imams) || !isCount(mosques) || !isCount(approvedImams) || !isCount(approvedMosques)
+      || imams > approvedImams || mosques > approvedMosques) {
+      throw new Error('Invalid counts');
+    }
+    return { imams, mosques, approvedImams, approvedMosques };
+  } catch (error) {
+    console.warn('[public-counts] Cache unavailable; using Firestore:', error);
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export function usePublicCatalogCounts(enabled: boolean) {
-  const [counts, setCounts] = useState<{
-    imams: number;
-    mosques: number;
-    approvedImams: number;
-    approvedMosques: number;
-  } | null>(null);
+  const [counts, setCounts] = useState<PublicCatalogCounts | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     setError(null);
-    const imams = query(collection(db, 'imams'), where('approvalStatus', '==', 'approved'));
-    const mosques = query(collection(db, 'mosques'), where('approvalStatus', '==', 'approved'));
-    Promise.all([
-      getCountFromServer(imams),
-      getCountFromServer(query(imams, where('availabilityState', '==', 'paused'))),
-      getCountFromServer(mosques),
-      getCountFromServer(query(mosques, where('activeState', '==', 'closed'))),
-    ]).then(([allImams, pausedImams, allMosques, closedMosques]) => {
+    const load = async () => {
+      const cached = await cachedPublicCounts();
+      if (cancelled) return;
+      if (cached) {
+        setCounts(cached);
+        return;
+      }
+      const imams = query(collection(db, 'imams'), where('approvalStatus', '==', 'approved'));
+      const mosques = query(collection(db, 'mosques'), where('approvalStatus', '==', 'approved'));
+      const [allImams, pausedImams, allMosques, closedMosques] = await Promise.all([
+        getCountFromServer(imams),
+        getCountFromServer(query(imams, where('availabilityState', '==', 'paused'))),
+        getCountFromServer(mosques),
+        getCountFromServer(query(mosques, where('activeState', '==', 'closed'))),
+      ]);
       if (cancelled) return;
       const approvedImams = allImams.data().count;
       const approvedMosques = allMosques.data().count;
-      setCounts({
-        imams: approvedImams - pausedImams.data().count,
-        mosques: approvedMosques - closedMosques.data().count,
-        approvedImams,
-        approvedMosques,
-      });
-    }).catch((err: Error) => {
+      setCounts({ imams: approvedImams - pausedImams.data().count, mosques: approvedMosques - closedMosques.data().count, approvedImams, approvedMosques });
+    };
+    void load().catch((err: Error) => {
       if (cancelled) return;
       console.error('[Firestore] public catalog counts:', err);
       setError((err as { code?: string }).code || err.message);

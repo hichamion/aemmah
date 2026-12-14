@@ -4,18 +4,26 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 let compiled;
+let compiledWithCache;
+let compiledWithCacheDisabled;
 test.before(async () => {
   const { rolldown } = await import('rolldown');
-  const bundle = await rolldown({
-    input: path.join(__dirname, '../src/lib/db.ts'),
-    external: ['react', 'firebase/firestore', '../firebase', './image', '../config', '../types', '../i18n'],
-  });
-  const { output } = await bundle.generate({ format: 'cjs' });
-  compiled = output[0].code;
-  await bundle.close();
+  async function compile(url) {
+    const bundle = await rolldown({
+      input: path.join(__dirname, '../src/lib/db.ts'),
+      external: ['react', 'firebase/firestore', '../firebase', './image', '../config', '../types', '../i18n'],
+      transform: { define: { 'import.meta.env.VITE_PUBLIC_COUNTS_URL': url ? JSON.stringify(url) : 'undefined' } },
+    });
+    const { output } = await bundle.generate({ format: 'cjs' });
+    await bundle.close();
+    return output[0].code;
+  }
+  compiled = await compile();
+  compiledWithCache = await compile('https://counts.example/v1/counts');
+  compiledWithCacheDisabled = await compile('off');
 });
 
-function harness(countValues = [49, 1, 4, 2]) {
+function harness(countValues = [49, 1, 4, 2], cacheResponse, code) {
   const effects = [];
   const states = [];
   const subscriptions = [];
@@ -57,13 +65,17 @@ function harness(countValues = [49, 1, 4, 2]) {
   };
   const context = {
     exports,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    fetch: async () => cacheResponse,
     require(name) {
       if (!(name in modules)) throw new Error(`Unexpected dependency: ${name}`);
       return modules[name];
     },
-    console: { error() {} },
+    console: { error() {}, warn() {} },
   };
-  vm.runInNewContext(compiled, context);
+  vm.runInNewContext(code || (cacheResponse ? compiledWithCache : compiled), context);
   return {
     api: exports,
     states,
@@ -123,4 +135,37 @@ test('count failures are surfaced instead of returning zero counts', async () =>
   await new Promise(setImmediate);
   assert.equal(h.states[0], null);
   assert.equal(h.states[1], 'resource-exhausted');
+});
+
+test('configured public counts avoid all homepage Firestore count queries', async () => {
+  const expected = { imams: 48, mosques: 2, approvedImams: 49, approvedMosques: 4 };
+  const h = harness(undefined, { ok: true, json: async () => ({ counts: expected }) });
+  h.api.usePublicCatalogCounts(true);
+  h.runEffects();
+  await new Promise(setImmediate);
+  assert.equal(h.counts.length, 0);
+  assert.deepEqual({ ...h.states[0] }, expected);
+});
+
+test('unavailable or malformed cached counts fall back to Firestore', async () => {
+  for (const response of [
+    { ok: false, status: 503 },
+    { ok: true, json: async () => ({ counts: { imams: -1, mosques: 2, approvedImams: 49, approvedMosques: 4 } }) },
+  ]) {
+    const h = harness(undefined, response);
+    h.api.usePublicCatalogCounts(true);
+    h.runEffects();
+    await new Promise(setImmediate);
+    assert.equal(h.counts.length, 4);
+    assert.equal(h.states[0].imams, 48);
+  }
+});
+
+test('setting the cache URL to off restores direct Firestore counts', async () => {
+  const h = harness(undefined, undefined, compiledWithCacheDisabled);
+  h.api.usePublicCatalogCounts(true);
+  h.runEffects();
+  await new Promise(setImmediate);
+  assert.equal(h.counts.length, 4);
+  assert.equal(h.states[0].imams, 48);
 });

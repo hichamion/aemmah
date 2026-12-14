@@ -1,0 +1,9 @@
+{
+  "name": "aemmah-public-counts",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "kv_namespaces": [
+    { "binding": "PUBLIC_COUNTS", "id": "6bc987731587411ab93c02a601fb61f7" }
+  ]
+}

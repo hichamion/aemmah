@@ -30,7 +30,7 @@ npm install
 npm run dev      # http://localhost:3000
 npm run build    # بناء نسخة الإنتاج في dist/
 npm run lint     # فحص الأنواع (TypeScript)
-node --test tests/catalog-reads.test.cjs  # اختبار قراءات القوائم
+node --test tests/catalog-reads.test.cjs tests/public-counts-worker.test.mjs  # اختبار القراءات والذاكرة المؤقتة
 ```
 
 ## التجربة المحلية على المحاكي
@@ -190,6 +190,22 @@ npm run deploy
 ## نموذج البيانات (Firestore)
 
 للزائر غير المسجّل تُحسب أعداد الصفحة الرئيسية باستعلامات Firestore التجميعية عند فتح الموقع، بدلاً من تحميل كل الملفات والإعلانات. تُحمّل كل قائمة عند فتحها، ويُحمّل الرابط المباشر للملف أو الإعلان وحده حتى يفتح الزائر القائمة. تتحدّث الأعداد من القوائم مباشرة بعد تحميلها؛ أما الأعداد التجميعية فتُحدّث عند إعادة فتح الموقع.
+
+### ذاكرة أعداد الصفحة الرئيسية على Cloudflare (اختيارية)
+
+المشروع يتضمن Worker في `cloudflare/public-counts/`: يخزّن **الأعداد الأربعة فقط** في Workers KV، ويحدّثها كل 15 دقيقة بأربعة استعلامات تجميعية إلى قاعدة Firestore المحدّدة في `src/firebase-applet-config.json`. لا يخزّن ملفات الأئمة أو المساجد أو أي سجلات خاصة. في الحجم الحالي تكلف التحديثات نحو 384 قراءة يومياً، بالإضافة إلى المحاولات الأخرى؛ ستنخفض فائدة ذلك إذا كانت الزيارات أقل من 96 يومياً.
+
+التحديث ليس فورياً، وتنتشر تغييرات KV بتأخير محتمل. يرفض Worker نسخة تجاوز عمرها 30 دقيقة؛ وعند تعذّر الوصول إليه أو استلام بيانات غير صالحة يعود الموقع إلى استعلامات Firestore ويسجّل تحذيراً. تبقى قوائم الملفات والبيانات الأخرى في Firestore. لا يلزم تغيير DNS.
+
+لإعادة نشره من حساب Cloudflare المصرّح له:
+
+1. سجل الدخول وانشر Worker باستخدام مساحة KV المحددة في `cloudflare/public-counts/wrangler.jsonc`:
+   ```bash
+   npm exec --yes --package=wrangler@4.173.1 -- wrangler login
+   npm exec --yes --package=wrangler@4.173.1 -- wrangler deploy --config cloudflare/public-counts/wrangler.jsonc
+   ```
+2. تأكد أن `https://aemmah-public-counts.aemmah-platform.workers.dev/v1/counts` يعيد الأعداد الأربعة. قبل أول تحديث ناجح يعيد HTTP 503؛ راقب أخطاء التحديث وحدود Worker وKV في لوحة Cloudflare.
+3. يستخدم نشر GitHub Pages هذا الرابط افتراضياً. لإيقاف استخدامه، اجعل متغير GitHub Actions المسمى `VITE_PUBLIC_COUNTS_URL` يساوي `off` وأعد النشر. للتجربة المحلية اضبط المتغير على رابط Worker قبل `npm run dev`؛ من دونه تُستخدم Firestore مباشرة.
 
 | المجموعة | المحتوى | من يقرأ |
 |---|---|---|
