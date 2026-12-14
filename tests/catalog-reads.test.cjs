@@ -1,0 +1,126 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+let compiled;
+test.before(async () => {
+  const { rolldown } = await import('rolldown');
+  const bundle = await rolldown({
+    input: path.join(__dirname, '../src/lib/db.ts'),
+    external: ['react', 'firebase/firestore', '../firebase', './image', '../config', '../types', '../i18n'],
+  });
+  const { output } = await bundle.generate({ format: 'cjs' });
+  compiled = output[0].code;
+  await bundle.close();
+});
+
+function harness(countValues = [49, 1, 4, 2]) {
+  const effects = [];
+  const states = [];
+  const subscriptions = [];
+  const counts = [];
+  const react = {
+    useState(initial) {
+      const index = states.length;
+      states.push(initial);
+      return [initial, (value) => { states[index] = value; }];
+    },
+    useEffect(effect) { effects.push(effect); },
+  };
+  const firestore = {
+    collection: (_db, name) => ({ type: 'query', name, filters: [] }),
+    doc: (_db, name, id) => ({ type: 'document', name, id }),
+    where: (field, op, value) => ({ field, op, value }),
+    query: (source, ...filters) => ({ ...source, filters: [...source.filters, ...filters] }),
+    onSnapshot(source) {
+      subscriptions.push(source);
+      return () => {};
+    },
+    getCountFromServer(source) {
+      const value = countValues[counts.length];
+      counts.push(source);
+      return value instanceof Error
+        ? Promise.reject(value)
+        : Promise.resolve({ data: () => ({ count: value }) });
+    },
+  };
+  const exports = {};
+  const modules = {
+    react,
+    'firebase/firestore': firestore,
+    '../firebase': { db: {}, auth: { currentUser: null } },
+    './image': {},
+    '../config': {},
+    '../types': { ADMIN_INBOX: 'admin' },
+    '../i18n': {},
+  };
+  const context = {
+    exports,
+    require(name) {
+      if (!(name in modules)) throw new Error(`Unexpected dependency: ${name}`);
+      return modules[name];
+    },
+    console: { error() {} },
+  };
+  vm.runInNewContext(compiled, context);
+  return {
+    api: exports,
+    states,
+    counts,
+    subscriptions,
+    runEffects() { effects.forEach((effect) => effect()); },
+  };
+}
+
+test('anonymous home subscribes to neither catalog', () => {
+  const h = harness();
+  h.api.usePlatformData(null, 'visitor', false, false);
+  h.runEffects();
+  assert.equal(h.subscriptions.length, 0);
+});
+
+test('opening one catalog subscribes only to that catalog', () => {
+  for (const [imams, mosques, expected] of [[true, false, 'imams'], [false, true, 'mosques']]) {
+    const h = harness();
+    h.api.usePlatformData(null, 'visitor', imams, mosques);
+    h.runEffects();
+    assert.deepEqual(h.subscriptions.map((source) => source.name), [expected]);
+    assert.equal(h.subscriptions[0].filters[0].field, 'approvalStatus');
+    assert.equal(h.subscriptions[0].filters[0].value, 'approved');
+  }
+});
+
+test('signed-in imams still subscribe to their profile and both catalogs', () => {
+  const h = harness();
+  h.api.usePlatformData('user-id', 'imam', true, true);
+  h.runEffects();
+  assert.equal(h.subscriptions.filter((source) => source.name === 'imams').length, 2);
+  assert.equal(h.subscriptions.filter((source) => source.name === 'mosques').length, 1);
+  assert.equal(h.subscriptions.some((source) => source.name === 'messages'), true);
+});
+
+test('home counts exclude paused and closed records without loading catalogs', async () => {
+  const h = harness();
+  h.api.usePublicCatalogCounts(true);
+  h.runEffects();
+  await new Promise(setImmediate);
+  assert.equal(h.counts.length, 4);
+  assert.deepEqual(h.counts.map((source) => source.name), ['imams', 'imams', 'mosques', 'mosques']);
+  assert.equal(h.counts[1].filters[1].value, 'paused');
+  assert.equal(h.counts[3].filters[1].value, 'closed');
+  assert.equal(h.states[0].imams, 48);
+  assert.equal(h.states[0].mosques, 2);
+  assert.equal(h.states[0].approvedImams, 49);
+  assert.equal(h.states[0].approvedMosques, 4);
+});
+
+test('count failures are surfaced instead of returning zero counts', async () => {
+  const failure = Object.assign(new Error('quota exceeded'), { code: 'resource-exhausted' });
+  const h = harness([failure, 0, 0, 0]);
+  h.api.usePublicCatalogCounts(true);
+  h.runEffects();
+  await new Promise(setImmediate);
+  assert.equal(h.states[0], null);
+  assert.equal(h.states[1], 'resource-exhausted');
+});

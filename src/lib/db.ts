@@ -8,6 +8,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getCountFromServer,
   onSnapshot,
   query,
   Query,
@@ -126,20 +127,90 @@ export interface PlatformData {
   error: { source: string; code: string } | null;
 }
 
+export function usePublicCatalogCounts(enabled: boolean) {
+  const [counts, setCounts] = useState<{
+    imams: number;
+    mosques: number;
+    approvedImams: number;
+    approvedMosques: number;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    setError(null);
+    const imams = query(collection(db, 'imams'), where('approvalStatus', '==', 'approved'));
+    const mosques = query(collection(db, 'mosques'), where('approvalStatus', '==', 'approved'));
+    Promise.all([
+      getCountFromServer(imams),
+      getCountFromServer(query(imams, where('availabilityState', '==', 'paused'))),
+      getCountFromServer(mosques),
+      getCountFromServer(query(mosques, where('activeState', '==', 'closed'))),
+    ]).then(([allImams, pausedImams, allMosques, closedMosques]) => {
+      if (cancelled) return;
+      const approvedImams = allImams.data().count;
+      const approvedMosques = allMosques.data().count;
+      setCounts({
+        imams: approvedImams - pausedImams.data().count,
+        mosques: approvedMosques - closedMosques.data().count,
+        approvedImams,
+        approvedMosques,
+      });
+    }).catch((err: Error) => {
+      if (cancelled) return;
+      console.error('[Firestore] public catalog counts:', err);
+      setError((err as { code?: string }).code || err.message);
+    });
+    return () => { cancelled = true; };
+  }, [enabled]);
+
+  return { counts: enabled ? counts : null, error: enabled ? error : null };
+}
+
 /**
  * Loads everything the current user is allowed to see, live.
  * The queries mirror firestore.rules exactly — if you change one, change the other.
  */
-export function usePlatformData(uid: string | null, role: UserRole): PlatformData {
-  const [imams, setImams] = useState<ImamProfile[]>([]);
-  const [mosques, setMosques] = useState<MosqueJob[]>([]);
+export function usePlatformData(uid: string | null, role: UserRole, loadImams = true, loadMosques = true): PlatformData {
+  const [imamResult, setImamResult] = useState<{ key: string; items: ImamProfile[] } | null>(null);
+  const [mosqueResult, setMosqueResult] = useState<{ key: string; items: MosqueJob[] } | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [messages, setMessages] = useState<PlatformMessage[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
-  const [loadedImams, setLoadedImams] = useState(false);
-  const [loadedMosques, setLoadedMosques] = useState(false);
   const [error, setError] = useState<PlatformData['error']>(null);
+  const sourceKey = `${uid ?? ''}:${role}`;
+
+  useEffect(() => {
+    if (!loadImams) return;
+    const isAdmin = role === 'admin';
+    const col = collection(db, 'imams');
+    const sources: Source[] = isAdmin ? [col] : [query(col, where('approvalStatus', '==', 'approved'))];
+    if (!isAdmin && uid && role === 'imam') sources.push(doc(db, 'imams', uid));
+    return subscribeMerged<ImamProfile>(sources, (items) => {
+      setImamResult({ key: sourceKey, items: items.sort(byDesc((i) => i.createdAt)) });
+    }, (err) => {
+      if ((auth.currentUser?.uid ?? null) !== uid) return;
+      console.error('[Firestore] الأئمة:', err);
+      setError({ source: 'الأئمة', code: (err as { code?: string }).code || err.message });
+    });
+  }, [uid, role, sourceKey, loadImams]);
+
+  useEffect(() => {
+    if (!loadMosques) return;
+    const isAdmin = role === 'admin';
+    const col = collection(db, 'mosques');
+    const sources: Source[] = isAdmin ? [col] : [query(col, where('approvalStatus', '==', 'approved'))];
+    if (!isAdmin && uid && role === 'mosque') sources.push(query(col, where('ownerUid', '==', uid)));
+    return subscribeMerged<MosqueJob>(sources, (items) => {
+      setMosqueResult({ key: sourceKey, items: items.sort(byDesc((m) => m.createdAt)) });
+    }, (err) => {
+      if ((auth.currentUser?.uid ?? null) !== uid) return;
+      console.error('[Firestore] المساجد:', err);
+      setError({ source: 'المساجد', code: (err as { code?: string }).code || err.message });
+    });
+  }, [uid, role, sourceKey, loadMosques]);
 
   useEffect(() => {
     const isAdmin = role === 'admin';
@@ -151,20 +222,6 @@ export function usePlatformData(uid: string | null, role: UserRole): PlatformDat
       console.error(`[Firestore] ${source}:`, err);
       setError({ source, code });
     };
-
-    // Imams
-    const imamsCol = collection(db, 'imams');
-    const imamSources: Source[] = isAdmin
-      ? [imamsCol]
-      : [query(imamsCol, where('approvalStatus', '==', 'approved'))];
-    if (!isAdmin && uid && role === 'imam') imamSources.push(doc(db, 'imams', uid));
-
-    // Mosques
-    const mosquesCol = collection(db, 'mosques');
-    const mosqueSources: Source[] = isAdmin
-      ? [mosquesCol]
-      : [query(mosquesCol, where('approvalStatus', '==', 'approved'))];
-    if (!isAdmin && uid && role === 'mosque') mosqueSources.push(query(mosquesCol, where('ownerUid', '==', uid)));
 
     // Applications
     const appsCol = collection(db, 'applications');
@@ -184,14 +241,6 @@ export function usePlatformData(uid: string | null, role: UserRole): PlatformDat
     const feedbackSources: Source[] = isAdmin ? [collection(db, 'feedback')] : [];
 
     const unsubs = [
-      subscribeMerged<ImamProfile>(imamSources, (items) => {
-        setImams(items.sort(byDesc((i) => i.createdAt)));
-        setLoadedImams(true);
-      }, onError('الأئمة')),
-      subscribeMerged<MosqueJob>(mosqueSources, (items) => {
-        setMosques(items.sort(byDesc((m) => m.createdAt)));
-        setLoadedMosques(true);
-      }, onError('المساجد')),
       subscribeMerged<Application>(appSources, (items) => setApplications(items.sort(byDesc((a) => a.appliedAt))), onError('طلبات الترشح')),
       subscribeMerged<PlatformMessage>(msgSources, (items) => setMessages(items.sort(byDesc((m) => m.sentAt))), onError('الرسائل')),
       subscribeMerged<ReportItem>(reportSources, (items) => setReports(items.sort(byDesc((r) => r.reportedAt))), onError('البلاغات')),
@@ -201,13 +250,13 @@ export function usePlatformData(uid: string | null, role: UserRole): PlatformDat
   }, [uid, role]);
 
   return {
-    imams,
-    mosques,
+    imams: loadImams && imamResult?.key === sourceKey ? imamResult.items : [],
+    mosques: loadMosques && mosqueResult?.key === sourceKey ? mosqueResult.items : [],
     applications,
     messages,
     reports,
     feedback,
-    loading: !(loadedImams && loadedMosques),
+    loading: (loadImams && imamResult?.key !== sourceKey) || (loadMosques && mosqueResult?.key !== sourceKey),
     error,
   };
 }

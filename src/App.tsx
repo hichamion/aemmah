@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from './firebase';
 import {
   Application,
   AvailabilityState,
@@ -41,6 +43,7 @@ import {
   updateImamAvailability,
   updateImamRamadan,
   usePlatformData,
+  usePublicCatalogCounts,
 } from './lib/db';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -147,9 +150,6 @@ export default function App() {
   const { firebaseUser, profile, role, ready } = authState;
   const uid = firebaseUser?.uid ?? null;
 
-  const data = usePlatformData(uid, role);
-  const { imams, mosques, applications, messages, reports, feedback } = data;
-
   // ------------------------------------------------------------------
   // Navigation
   // ------------------------------------------------------------------
@@ -157,8 +157,30 @@ export default function App() {
   const [currentView, setCurrentViewState] = useState<View>(initial.view);
   const [pendingImamLink, setPendingImamLink] = useState<string | undefined>(initial.imamId);
   const [pendingMosqueLink, setPendingMosqueLink] = useState<string | undefined>(initial.mosqueId);
+  const [sharedImamId, setSharedImamId] = useState<string | undefined>(initial.imamId);
+  const [sharedMosqueId, setSharedMosqueId] = useState<string | undefined>(initial.mosqueId);
+  const [viewingImamFull, setViewingImamFull] = useState<ImamProfile | null>(null);
+  const [viewingMosque, setViewingMosque] = useState<MosqueJob | null>(null);
   const [newsId, setNewsId] = useState<string | undefined>(initial.newsId);
   const [guideTab, setGuideTab] = useState<GuideTab | undefined>(initial.guideTab);
+  const [requestedImams, setRequestedImams] = useState(false);
+  const [requestedMosques, setRequestedMosques] = useState(false);
+  const directImam = !uid && !!sharedImamId && !requestedImams;
+  const directMosque = !uid && !!sharedMosqueId && !requestedMosques;
+  const needsImams = (currentView === 'mosque' && !directImam) || currentView === 'dashboard';
+  const needsMosques = (currentView === 'imam' && !directMosque) || currentView === 'dashboard';
+  const loadImams = ready && (!!uid || requestedImams || needsImams);
+  const loadMosques = ready && (!!uid || requestedMosques || needsMosques);
+  const data = usePlatformData(uid, role, loadImams, loadMosques);
+  const { imams, mosques, applications, messages, reports, feedback } = data;
+  const publicCounts = usePublicCatalogCounts(ready && !uid);
+
+  useEffect(() => {
+    if (!ready || uid) return;
+    if (needsImams) setRequestedImams(true);
+    if (needsMosques) setRequestedMosques(true);
+  }, [ready, uid, needsImams, needsMosques]);
+
   // `seq` changes on every request, so asking again for the same tab (e.g. the inbox button)
   // still switches the portal back to it after the user moved to another tab.
   const [imamPortalTab, setImamPortalTabState] = useState<{ tab: ImamTab; seq: number }>({ tab: 'mosque_ads', seq: 0 });
@@ -186,9 +208,11 @@ export default function App() {
       setCurrentViewState(parsed.view);
       setNewsId(parsed.newsId);
       setGuideTab(parsed.guideTab);
+      setSharedImamId(parsed.imamId);
+      setSharedMosqueId(parsed.mosqueId);
+      setPendingImamLink(parsed.imamId);
+      setPendingMosqueLink(parsed.mosqueId);
       if (parsed.view === 'news') requestAnimationFrame(() => scrollToTop(false));
-      if (parsed.imamId) setPendingImamLink(parsed.imamId);
-      if (parsed.mosqueId) setPendingMosqueLink(parsed.mosqueId);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -272,6 +296,46 @@ export default function App() {
     );
   }, [data.error, role, showToast]);
 
+  useEffect(() => {
+    if (publicCounts.error) showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
+  }, [publicCounts.error, showToast]);
+
+  useEffect(() => {
+    if (!ready || !directImam || !sharedImamId) return;
+    return onSnapshot(doc(db, 'imams', sharedImamId), (snap) => {
+      if (snap.exists() && snap.data().approvalStatus === 'approved') {
+        setViewingImamFull({ ...snap.data(), id: snap.id } as ImamProfile);
+      } else {
+        setViewingImamFull(null);
+        showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
+      }
+      setPendingImamLink(undefined);
+    }, (err) => {
+      console.error('[Firestore] shared imam:', err);
+      setViewingImamFull(null);
+      setPendingImamLink(undefined);
+      showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
+    });
+  }, [ready, directImam, sharedImamId, showToast]);
+
+  useEffect(() => {
+    if (!ready || !directMosque || !sharedMosqueId) return;
+    return onSnapshot(doc(db, 'mosques', sharedMosqueId), (snap) => {
+      if (snap.exists() && snap.data().approvalStatus === 'approved') {
+        setViewingMosque({ ...snap.data(), id: snap.id } as MosqueJob);
+      } else {
+        setViewingMosque(null);
+        showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
+      }
+      setPendingMosqueLink(undefined);
+    }, (err) => {
+      console.error('[Firestore] shared mosque:', err);
+      setViewingMosque(null);
+      setPendingMosqueLink(undefined);
+      showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
+    });
+  }, [ready, directMosque, sharedMosqueId, showToast]);
+
   // ------------------------------------------------------------------
   // Derived data
   // ------------------------------------------------------------------
@@ -286,15 +350,21 @@ export default function App() {
     [mosques, uid, role]
   );
 
-  const activeMosquesCount = approvedMosques.filter((m) => m.activeState !== 'closed').length;
-  const activeImamsCount = approvedImams.filter((i) => i.availabilityState !== 'paused').length;
+  const activeMosquesCount = loadMosques
+    ? approvedMosques.filter((m) => m.activeState !== 'closed').length
+    : publicCounts.counts?.mosques ?? 0;
+  const activeImamsCount = loadImams
+    ? approvedImams.filter((i) => i.availabilityState !== 'paused').length
+    : publicCounts.counts?.imams ?? 0;
   const pendingApprovalsCount =
     role === 'admin'
       ? imams.filter((i) => i.approvalStatus === 'pending').length +
         mosques.filter((m) => m.approvalStatus === 'pending').length
       : 0;
   const isIncoming = (m: { receiverUid: string }) => m.receiverUid === uid || (role === 'admin' && m.receiverUid === 'admin');
-  const showStats = role === 'admin' || approvedImams.length + approvedMosques.length >= MIN_ITEMS_FOR_STATS;
+  const approvedImamCount = loadImams ? approvedImams.length : publicCounts.counts?.approvedImams ?? 0;
+  const approvedMosqueCount = loadMosques ? approvedMosques.length : publicCounts.counts?.approvedMosques ?? 0;
+  const showStats = role === 'admin' || approvedImamCount + approvedMosqueCount >= MIN_ITEMS_FOR_STATS;
   const totalUnreadMessages = messages.filter((m) => !m.isRead && isIncoming(m)).length;
 
   const displayName =
@@ -371,8 +441,6 @@ export default function App() {
   const [editingImam, setEditingImam] = useState<ImamProfile | null>(null);
   const [isMosqueModalOpen, setIsMosqueModalOpen] = useState(false);
   const [editingMosque, setEditingMosque] = useState<MosqueJob | null>(null);
-  const [viewingImamFull, setViewingImamFull] = useState<ImamProfile | null>(null);
-  const [viewingMosque, setViewingMosque] = useState<MosqueJob | null>(null);
   const [applyingMosque, setApplyingMosque] = useState<MosqueJob | null>(null);
   const [interviewTarget, setInterviewTarget] = useState<{ application: Application | null; imam: ImamProfile | null } | null>(null);
   const [reportTarget, setReportTarget] = useState<{ type: 'imam' | 'mosque'; id: string; name: string } | null>(null);
@@ -382,21 +450,36 @@ export default function App() {
 
   const liveViewingMosque = viewingMosque ? mosques.find((m) => m.id === viewingMosque.id) ?? viewingMosque : null;
 
+  const closeImamProfile = () => {
+    setViewingImamFull(null);
+    if (sharedImamId) {
+      setSharedImamId(undefined);
+      setCurrentView('mosque');
+    }
+  };
+  const closeMosqueProfile = () => {
+    setViewingMosque(null);
+    if (sharedMosqueId) {
+      setSharedMosqueId(undefined);
+      setCurrentView('imam');
+    }
+  };
+
   // Open a shared mosque link (#/mosques/<id>) once the data is loaded.
   useEffect(() => {
-    if (!pendingMosqueLink || data.loading) return;
+    if (!pendingMosqueLink || !ready || directMosque || data.loading) return;
     const target = mosques.find((m) => m.id === pendingMosqueLink);
     if (target) setViewingMosque(target);
     setPendingMosqueLink(undefined);
-  }, [pendingMosqueLink, data.loading, mosques]);
+  }, [pendingMosqueLink, ready, directMosque, data.loading, mosques]);
 
   // Open a shared imam link (#/imams/<id>) once the data is loaded.
   useEffect(() => {
-    if (!pendingImamLink || data.loading) return;
+    if (!pendingImamLink || !ready || directImam || data.loading) return;
     const target = imams.find((i) => i.id === pendingImamLink);
     if (target) setViewingImamFull(target);
     setPendingImamLink(undefined);
-  }, [pendingImamLink, data.loading, imams]);
+  }, [pendingImamLink, ready, directImam, data.loading, imams]);
 
   // ------------------------------------------------------------------
   // Auth
@@ -934,7 +1017,7 @@ export default function App() {
             </div>
           }
         >
-        {data.loading && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials', 'news', 'guide'].includes(currentView) ? (
+        {(!ready || data.loading) && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials', 'news', 'guide'].includes(currentView) ? (
           <div className="flex-1 flex items-center justify-center py-24 text-slate-500 text-sm gap-2">
             <Loader2 className="w-5 h-5 animate-spin" />
             <span>{t('جاري تحميل البيانات…')}</span>
@@ -1006,7 +1089,16 @@ export default function App() {
               />
             )}
 
-            {currentView === 'imam' && (
+            {currentView === 'imam' && directMosque && (
+              <div className="flex-1 flex items-center justify-center py-24">
+                {pendingMosqueLink ? <Loader2 className="w-5 h-5 animate-spin" /> : (
+                  <button type="button" className="text-sm font-bold text-emerald-700" onClick={closeMosqueProfile}>
+                    {t('تصفّح المساجد')}
+                  </button>
+                )}
+              </div>
+            )}
+            {currentView === 'imam' && !directMosque && (
               <ImamPortal
                 currentRole={role}
                 myImam={myImam}
@@ -1037,7 +1129,16 @@ export default function App() {
               />
             )}
 
-            {currentView === 'mosque' && (
+            {currentView === 'mosque' && directImam && (
+              <div className="flex-1 flex items-center justify-center py-24">
+                {pendingImamLink ? <Loader2 className="w-5 h-5 animate-spin" /> : (
+                  <button type="button" className="text-sm font-bold text-emerald-700" onClick={closeImamProfile}>
+                    {t('تصفّح الأئمة')}
+                  </button>
+                )}
+              </div>
+            )}
+            {currentView === 'mosque' && !directImam && (
               <MosquePortal
                 currentRole={role}
                 isVerifiedMosque={profile?.verified === true}
@@ -1202,18 +1303,18 @@ export default function App() {
 
       <ImamFullModal
         imam={liveViewingImam}
-        onClose={() => setViewingImamFull(null)}
+        onClose={closeImamProfile}
         currentRole={role}
         canViewContact={canSeeImamContacts || (!!liveViewingImam && liveViewingImam.ownerUid === uid)}
         canEdit={!!liveViewingImam && (role === 'admin' || liveViewingImam.ownerUid === uid)}
         isUnverifiedMosque={role === 'mosque' && !profile?.verified}
         onEdit={(imam) => {
-          setViewingImamFull(null);
+          closeImamProfile();
           handleOpenImamEdit(imam);
         }}
         onRequestInterview={handleRequestInterviewFromImam}
         onReport={(imam) => {
-          setViewingImamFull(null);
+          closeImamProfile();
           handleOpenReportImam(imam);
         }}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
@@ -1223,7 +1324,7 @@ export default function App() {
 
       <MosqueFullModal
         mosque={liveViewingMosque}
-        onClose={() => setViewingMosque(null)}
+        onClose={closeMosqueProfile}
         currentRole={role}
         canViewContact={canSeeMosqueContacts || (!!liveViewingMosque && liveViewingMosque.ownerUid === uid)}
         canEdit={!!liveViewingMosque && (role === 'admin' || liveViewingMosque.ownerUid === uid)}
