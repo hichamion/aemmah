@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ImamProfile, MosqueJob, Application, UserRole, ApplicationStatus } from '../types';
-import { formatDate, getSafeImamAvatar, isKhateeb, residenceCountry } from '../utils/helpers';
+import { expandCountries, formatDate, getSafeImamAvatar, isKhateeb, residenceCountry } from '../utils/helpers';
 import { PageBanner, bannerTab } from './PageBanner';
 import { PublishCard } from './PublishCard';
 import { InboxCenter, InboxProps } from './InboxCenter';
@@ -120,7 +120,8 @@ export const MosquePortal: React.FC<MosquePortalProps> = ({
     setAreaFilter('');
   };
   // Countries an imam lives in or would like to serve in («ليون، فرنسا» → «فرنسا»).
-  const countriesOf = (imam: ImamProfile) => [residenceCountry(imam.country), ...(imam.preferredLocations || []).map((l) => l.country.trim())].filter(Boolean);
+  const countriesOf = (imam: ImamProfile) =>
+    expandCountries([residenceCountry(imam.country), ...(imam.preferredLocations || []).map((l) => l.country.trim())].filter(Boolean));
   const countryOptions = Array.from(new Set(imams.filter((i) => i.availabilityState !== 'paused').flatMap(countriesOf))).sort((a, b) => a.localeCompare(b, 'ar'));
 
   // `imams` contains approved profiles only; hide paused ones.

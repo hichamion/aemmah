@@ -248,6 +248,14 @@ export const EUROPEAN_COUNTRIES = [
   'السويد', 'النرويج', 'الدنمارك', 'فنلندا', 'أيرلندا', 'البرتغال', 'لوكسمبورغ', 'بولندا', 'اليونان',
 ];
 
+/** The imam accepts any European country: one choice instead of ticking every country. */
+export const ANY_EUROPE = 'أي دولة أوروبية';
+
+/** Country names with «أي دولة أوروبية» replaced by every European country (for searching). */
+export function expandCountries(countries: string[]): string[] {
+  return countries.flatMap((c) => (c === ANY_EUROPE ? EUROPEAN_COUNTRIES : [c]));
+}
+
 export const LANGUAGE_LEVELS: { value: import('../types').LanguageLevel; label: string; dots: number }[] = [
   { value: 'native', label: 'اللغة الأم', dots: 5 },
   { value: 'excellent', label: 'ممتاز', dots: 5 },
