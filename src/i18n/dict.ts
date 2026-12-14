@@ -8865,5 +8865,47 @@ export const DICT: Record<string, Entry> = {
   "fr": "La plateforme connaît une forte affluence, certaines données n'ont pas pu être chargées. Réessayez dans un instant.",
   "de": "Die Plattform ist gerade stark ausgelastet, einige Daten konnten nicht geladen werden. Bitte versuchen Sie es gleich noch einmal.",
   "tr": "Platform şu anda çok yoğun, bazı veriler yüklenemedi. Lütfen birazdan tekrar deneyin."
+ },
+ "أي دولة أوروبية": {
+  "en": "Any European country",
+  "fr": "N'importe quel pays européen",
+  "de": "Jedes europäische Land",
+  "tr": "Herhangi bir Avrupa ülkesi"
+ },
+ "اختر هذا إن كنت مستعداً للعمل في أي دولة أوروبية، بدل اختيار دولة دولة.": {
+  "en": "Choose this if you are ready to work in any European country, instead of ticking them one by one.",
+  "fr": "Choisissez cette option si vous êtes prêt à travailler dans n'importe quel pays européen, au lieu de les cocher un par un.",
+  "de": "Wählen Sie dies, wenn Sie in jedem europäischen Land arbeiten möchten, statt sie einzeln anzukreuzen.",
+  "tr": "Her Avrupa ülkesinde çalışmaya hazırsanız bunu seçin; tek tek işaretlemeniz gerekmez."
+ },
+ "ستظهر للمساجد في كل الدول الأوروبية. اضغط مرة أخرى إن أردت اختيار دول محددة.": {
+  "en": "Mosques in every European country will see you. Press again to choose specific countries.",
+  "fr": "Les mosquées de tous les pays européens pourront vous voir. Cliquez à nouveau pour choisir des pays précis.",
+  "de": "Moscheen in allen europäischen Ländern sehen Sie. Erneut drücken, um bestimmte Länder zu wählen.",
+  "tr": "Tüm Avrupa ülkelerindeki camiler sizi görebilir. Belirli ülkeler seçmek için tekrar basın."
+ },
+ "أو اختر دولاً محددة:": {
+  "en": "Or choose specific countries:",
+  "fr": "Ou choisissez des pays précis :",
+  "de": "Oder wählen Sie bestimmte Länder:",
+  "tr": "Veya belirli ülkeler seçin:"
+ },
+ "دولة خارج أوروبا؟ اكتبها هنا:": {
+  "en": "Country outside Europe? Write it here:",
+  "fr": "Pays hors d'Europe ? Écrivez-le ici :",
+  "de": "Land außerhalb Europas? Hier eintragen:",
+  "tr": "Avrupa dışında bir ülke mi? Buraya yazın:"
+ },
+ "دولة غير أوروبية… (اكتبها ثم اضغط إضافة)": {
+  "en": "Non-European country… (type it, then press Add)",
+  "fr": "Pays non européen… (écrivez-le puis appuyez sur Ajouter)",
+  "de": "Nicht-europäisches Land… (eingeben, dann Hinzufügen)",
+  "tr": "Avrupa dışı ülke… (yazın, sonra Ekle'ye basın)"
+ },
+ "في أي دولة أوروبية": {
+  "en": "In any European country",
+  "fr": "Dans n'importe quel pays européen",
+  "de": "In jedem europäischen Land",
+  "tr": "Herhangi bir Avrupa ülkesinde"
  }
 };

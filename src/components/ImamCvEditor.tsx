@@ -1,7 +1,7 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ImamCertificate, ImamExperience, ImamLanguage, PreferredLocation } from '../types';
-import { EUROPEAN_COUNTRIES, LANGUAGE_LEVELS, LANGUAGE_OPTIONS } from '../utils/helpers';
+import { ANY_EUROPE, EUROPEAN_COUNTRIES, LANGUAGE_LEVELS, LANGUAGE_OPTIONS } from '../utils/helpers';
 import { t } from '../i18n';
 
 /*
@@ -118,8 +118,16 @@ export const PreferredLocationsEditor: React.FC<{ value: PreferredLocation[]; on
   onChange,
 }) => {
   const selected = new Set(value.map((l) => l.country));
+  const anyOn = selected.has(ANY_EUROPE);
   const toggle = (country: string) =>
     onChange(selected.has(country) ? value.filter((l) => l.country !== country) : [...value, { country, area: '' }]);
+  // «أي دولة أوروبية» replaces the individual European countries (they would be redundant).
+  const toggleAny = () =>
+    onChange(
+      anyOn
+        ? value.filter((l) => l.country !== ANY_EUROPE)
+        : [{ country: ANY_EUROPE, area: '' }, ...value.filter((l) => !EUROPEAN_COUNTRIES.includes(l.country))]
+    );
   const [other, setOther] = React.useState('');
   const addOther = () => {
     const c = other.trim();
@@ -129,8 +137,26 @@ export const PreferredLocationsEditor: React.FC<{ value: PreferredLocation[]; on
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {EUROPEAN_COUNTRIES.map((c) => {
+      <button type="button" aria-pressed={anyOn} onClick={toggleAny}
+        className={`w-full text-start rounded-2xl border-2 p-4 transition cursor-pointer ${
+          anyOn ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-emerald-300 bg-white text-slate-800 hover:border-emerald-500'
+        }`}>
+        <span className="flex items-center gap-2 font-black text-base">
+          <span aria-hidden>{anyOn ? '✓' : '🇪🇺'}</span>
+          {t(ANY_EUROPE)}
+        </span>
+        <span className="block text-xs text-slate-500 mt-1">
+          {anyOn
+            ? t('ستظهر للمساجد في كل الدول الأوروبية. اضغط مرة أخرى إن أردت اختيار دول محددة.')
+            : t('اختر هذا إن كنت مستعداً للعمل في أي دولة أوروبية، بدل اختيار دولة دولة.')}
+        </span>
+      </button>
+
+      {!anyOn && (
+        <>
+          <p className="text-xs font-bold text-slate-600">{t('أو اختر دولاً محددة:')}</p>
+          <div className="flex flex-wrap gap-2">
+            {EUROPEAN_COUNTRIES.map((c) => {
           const on = selected.has(c);
           return (
             <button key={c} type="button" aria-pressed={on} onClick={() => toggle(c)}
@@ -141,9 +167,12 @@ export const PreferredLocationsEditor: React.FC<{ value: PreferredLocation[]; on
             </button>
           );
         })}
-      </div>
+          </div>
+        </>
+      )}
+      <p className="text-xs font-bold text-slate-600">{t('دولة خارج أوروبا؟ اكتبها هنا:')}</p>
       <div className="flex gap-2">
-        <input className={input} maxLength={60} value={other} placeholder={t('دولة أخرى… (اكتبها ثم اضغط إضافة)')}
+        <input className={input} maxLength={60} value={other} placeholder={t('دولة غير أوروبية… (اكتبها ثم اضغط إضافة)')}
           onChange={(e) => setOther(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOther(); } }} />
         <button type="button" className={addBtn} onClick={addOther}><Plus className="w-4 h-4" /> {t('إضافة')}</button>
@@ -153,9 +182,13 @@ export const PreferredLocationsEditor: React.FC<{ value: PreferredLocation[]; on
           {value.map((l, i) => (
             <div key={l.country} className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl p-2">
               <span className="font-black text-emerald-900 text-sm w-32 shrink-0">{t(l.country)}</span>
-              <input className={input} maxLength={100} value={l.area}
-                placeholder={t('المدينة أو المنطقة (اختياري — اتركه فارغاً لأي مكان في الدولة)')}
-                onChange={(e) => onChange(update(value, i, { area: e.target.value }))} />
+              {l.country === ANY_EUROPE ? (
+                <span className="flex-1 text-xs text-slate-500">{t('في أي دولة أوروبية')}</span>
+              ) : (
+                <input className={input} maxLength={100} value={l.area}
+                  placeholder={t('المدينة أو المنطقة (اختياري — اتركه فارغاً لأي مكان في الدولة)')}
+                  onChange={(e) => onChange(update(value, i, { area: e.target.value }))} />
+              )}
               <button type="button" aria-label={t('حذف {x}', { x: t(l.country) })} className={delBtn} onClick={() => onChange(value.filter((_, j) => j !== i))}>
                 <Trash2 className="w-4 h-4" />
               </button>
