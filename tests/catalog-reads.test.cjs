@@ -156,7 +156,7 @@ test('configured public counts avoid all homepage Firestore count queries', asyn
   assert.deepEqual({ ...h.states[0] }, expected);
 });
 
-test('unavailable or malformed cached counts fall back to Firestore', async () => {
+test('unavailable or malformed cached counts report errors without querying Firestore', async () => {
   for (const response of [
     { ok: false, status: 503 },
     { ok: true, json: async () => ({ counts: { imams: -1, mosques: 2, approvedImams: 49, approvedMosques: 4 } }) },
@@ -165,8 +165,9 @@ test('unavailable or malformed cached counts fall back to Firestore', async () =
     h.api.usePublicCatalogCounts(true);
     h.runEffects();
     await new Promise(setImmediate);
-    assert.equal(h.counts.length, 4);
-    assert.equal(h.states[0].imams, 48);
+    assert.equal(h.counts.length, 0);
+    assert.equal(h.states[0], null);
+    assert.ok(h.states[1]);
   }
 });
 
@@ -203,7 +204,7 @@ test('admins retain live full catalog listeners when the public cache is enabled
   assert.equal(h.subscriptions.find((s) => s.name === 'mosques').filters.length, 0);
 });
 
-test('a failed public cache falls back to approved Firestore catalog listeners', async () => {
+test('a failed public cache reports an error without querying Firestore', async () => {
   const h = harness(undefined, { ok: false, status: 503 });
   const render = () => h.render(() => h.api.usePlatformData(null, 'visitor', true, true));
   render();
@@ -211,18 +212,26 @@ test('a failed public cache falls back to approved Firestore catalog listeners',
   assert.equal(h.subscriptions.length, 0);
   await new Promise(setImmediate);
   render();
-  const fallbackCleanup = h.runEffects();
-  assert.deepEqual(h.subscriptions.map((s) => s.name), ['imams', 'mosques']);
-  assert.equal(h.subscriptions.every((s) => s.filters[0].value === 'approved'), true);
-  const docs = (entries, fromCache) => ({
-    metadata: { fromCache },
-    forEach(fn) { entries.forEach(([id, data]) => fn({ id, data: () => data })); },
-  });
-  h.callbacks[0](docs([['visible', { availabilityState: 'available_now' }], ['paused', { availabilityState: 'paused' }]], false));
-  h.callbacks[1](docs([['open', { activeState: 'active' }], ['closed', { activeState: 'closed' }]], false));
-  assert.deepEqual(Array.from(render().imams, (i) => i.id), ['visible']);
-  assert.deepEqual(Array.from(render().mosques, (m) => m.id), ['open']);
-  h.callbacks[0](docs([['visible', { availabilityState: 'available_now' }]], true));
-  assert.equal(render().imams.length, 0);
-  cleanup.concat(fallbackCleanup).forEach((fn) => fn?.());
+  assert.equal(h.subscriptions.length, 0);
+  assert.equal(render().error.code, 'Public cache unavailable');
+  cleanup.forEach((fn) => fn?.());
+});
+
+test('signed-in home loads only the owner profile and existing messages query', () => {
+  const h = harness(undefined, { ok: true, json: async () => ({}) });
+  h.api.usePlatformData('user-id', 'imam', false, false, false, false);
+  h.runEffects();
+  assert.deepEqual(h.subscriptions.map((s) => s.name), ['imams', 'messages']);
+  assert.equal(h.subscriptions[0].type, 'document');
+  assert.equal(h.subscriptions[1].filters.length, 1);
+  assert.equal(h.subscriptions[1].filters[0].field, 'participants');
+});
+
+test('opening a private page loads applications', () => {
+  const h = harness(undefined, { ok: true, json: async () => ({}) });
+  h.api.usePlatformData('user-id', 'imam', false, false, true, false);
+  h.runEffects();
+  assert.equal(h.subscriptions.some((s) => s.name === 'applications'), true);
+  const messages = h.subscriptions.find((s) => s.name === 'messages');
+  assert.equal(messages.filters.some((f) => f.field === 'isRead'), false);
 });

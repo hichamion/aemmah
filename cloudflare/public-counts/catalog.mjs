@@ -2,9 +2,8 @@ import firebaseConfig from '../../src/firebase-applet-config.json' with { type: 
 
 export const CATALOG_KEY = 'public-catalog-v2';
 export const HOME_KEY = 'public-home-v1';
-export const MAX_CATALOG_AGE_MS = 60 * 60 * 1000;
 
-const fields = {
+export const fields = {
   imams: ['ownerUid', 'name', 'age', 'country', 'nationality', 'titles', 'currentJob', 'experiences',
     'certificates', 'preferredLocations', 'languageList', 'maritalStatus', 'khateeb', 'livesInEurope',
     'recitationMeta', 'hasVisa', 'hasCerts', 'degree', 'riwaya', 'languages', 'germanLevel', 'youtubeUrl',
@@ -18,7 +17,7 @@ const fields = {
   home: ['showDefaultSlides'],
 };
 
-const nestedFields = {
+export const nestedFields = {
   experiences: ['title', 'place', 'from', 'to'],
   certificates: ['name', 'issuer', 'year'],
   preferredLocations: ['country', 'area'],
@@ -110,7 +109,7 @@ export async function refreshCatalog(env, fetchImpl = fetch, now = Date.now()) {
     },
   };
   const { generatedAt, counts } = snapshot;
-  const options = { expiration: Math.floor((now + MAX_CATALOG_AGE_MS) / 1000), metadata: { generatedAt } };
+  const options = { metadata: { generatedAt } };
   await Promise.all([
     env.PUBLIC_COUNTS.put(CATALOG_KEY, JSON.stringify({ generatedAt, imams: snapshot.imams, mosques: snapshot.mosques }), options),
     env.PUBLIC_COUNTS.put(HOME_KEY, JSON.stringify({ generatedAt, testimonials: snapshot.testimonials, announcements: snapshot.announcements, showDefaults, counts }), options),

@@ -36,7 +36,7 @@ test('refresh filters publication state, excludes private fields and derives cou
   const f = fixture();
   const written = new Map();
   const snapshot = await refreshCatalog({ PUBLIC_COUNTS: { async put(key, text, options) { written.set(key, { value: JSON.parse(text), options }); } } }, f.fetchImpl, 1234);
-  assert.equal(written.get('public-catalog-v2').options.expiration, 3601);
+  assert.equal(written.get('public-catalog-v2').options.expiration, undefined);
   assert.equal(written.get('public-catalog-v2').options.metadata.generatedAt, 1234);
   assert.deepEqual(written.get('public-catalog-v2').value.imams, snapshot.imams);
   assert.deepEqual(written.get('public-home-v1').value.announcements, snapshot.announcements);
@@ -61,7 +61,7 @@ test('failed or unapproved refresh does not overwrite existing data', async () =
   assert.equal(writes, 0);
 });
 
-test('catalog and homepage endpoints reject expired snapshots and do not cache responses', async () => {
+test('catalog and homepage endpoints serve old snapshots without caching responses', async () => {
   const f = fixture();
   const now = 4_000_000;
   const stored = new Map();
@@ -75,7 +75,7 @@ test('catalog and homepage endpoints reject expired snapshots and do not cache r
   assert.equal('testimonials' in body, false);
   const home = await serve(new Request('https://example.test/v1/home'), env, now + 100);
   assert.equal('imams' in await home.json(), false);
-  assert.equal((await serve(new Request('https://example.test/v1/catalog'), env, now + 60 * 60 * 1000)).status, 503);
+  assert.equal((await serve(new Request('https://example.test/v1/catalog'), env, now + 24 * 60 * 60 * 1000)).status, 200);
 });
 
 test('scheduled refresh writes catalog before compatibility counts', async () => {

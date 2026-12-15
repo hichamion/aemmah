@@ -50,7 +50,7 @@ const response = (generatedAt, imams = []) => () => ({
   ok: true, json: async () => ({ generatedAt, imams, mosques: [] }),
 });
 
-test('focus rechecks and removes an expired snapshot even if refresh fails', async () => {
+test('focus retains the last successful snapshot when refresh fails', async () => {
   const h = harness([response(1_000_000, [{ id: 'public' }]), () => ({ ok: false, status: 503 })]);
   h.api.usePublicSnapshot('catalog', true);
   const cleanup = h.runEffects();
@@ -60,8 +60,8 @@ test('focus rechecks and removes an expired snapshot even if refresh fails', asy
   h.advance(59 * 60 * 1000);
   h.listeners.focus();
   await settle();
-  assert.equal(h.states[0].snapshot, null);
-  assert.equal(h.states[0].error, 'Public cache unavailable');
+  assert.equal(h.states[0].snapshot.imams[0].id, 'public');
+  assert.equal(h.states[0].error, null);
   cleanup.forEach((fn) => fn?.());
 });
 

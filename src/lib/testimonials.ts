@@ -96,9 +96,8 @@ export function useTestimonials(all = false): { items: Testimonial[]; loaded: bo
   const [state, setState] = useState<{ items: Testimonial[]; loaded: boolean }>({ items: [], loaded: false });
   const cached = !all && publicSnapshotEnabled;
   const home = usePublicSnapshot('home', cached);
-  const fallback = cached && !!home.error && !home.snapshot;
   useEffect(() => {
-    if (cached && !fallback) return;
+    if (cached) return;
     const col = collection(db, 'testimonials');
     const q = all ? col : query(col, where('status', '==', 'approved'));
     return onSnapshot(
@@ -106,8 +105,8 @@ export function useTestimonials(all = false): { items: Testimonial[]; loaded: bo
       (snap) => setState({ items: snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Testimonial, 'id'>) })).sort(sortNewest), loaded: true }),
       () => setState({ items: [], loaded: true })
     );
-  }, [all, cached, fallback]);
-  return cached && !fallback
+  }, [all, cached]);
+  return cached
     ? { items: [...(home.snapshot?.testimonials ?? [])].sort(sortNewest), loaded: !!home.snapshot || !!home.error }
     : state;
 }

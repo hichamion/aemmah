@@ -1180,11 +1180,11 @@ export const DICT: Record<string, Entry> = {
   "de": "Kann ich mein Konto löschen?",
   "tr": "Hesabımı silebilir miyim?"
  },
- "نعم، في أي وقت من قائمة الحساب. قد يستغرق اختفاء ملفك وإعلاناتك العامة حتى ساعة واحدة، ويُحذف كل شيء نهائياً بعد سبعة أيام، ويمكنك استرجاع حسابك قبل ذلك بتسجيل الدخول.": {
-  "en": "Yes, from the account menu. Your public profile and ads may take up to an hour to disappear. Everything is deleted permanently after seven days; you can restore your account before then by signing in.",
-  "fr": "Oui, depuis le menu du compte. La disparition de votre profil public et de vos annonces peut prendre une heure. Tout est supprimé définitivement après sept jours ; vous pouvez restaurer votre compte avant en vous connectant.",
-  "de": "Ja, über das Kontomenü. Es kann bis zu einer Stunde dauern, bis Ihr öffentliches Profil und Ihre Anzeigen verschwinden. Nach sieben Tagen wird alles endgültig gelöscht; bis dahin können Sie Ihr Konto wiederherstellen.",
-  "tr": "Evet, hesap menüsünden. Herkese açık profilinizin ve ilanlarınızın kaybolması bir saate kadar sürebilir. Her şey yedi gün sonra kalıcı olarak silinir; öncesinde hesabınızı geri yükleyebilirsiniz."
+ "نعم، في أي وقت من قائمة الحساب. يختفي ملفك وإعلاناتك العامة عادة خلال ساعة، وقد يستغرق ذلك وقتاً أطول أثناء الأعطال. يُحذف كل شيء نهائياً بعد سبعة أيام، ويمكنك استرجاع حسابك قبل ذلك بتسجيل الدخول.": {
+  "en": "Yes, from the account menu. Your public profile and ads normally disappear within an hour, but may take longer during outages. Everything is deleted permanently after seven days; you can restore your account before then by signing in.",
+  "fr": "Oui, depuis le menu du compte. Votre profil public et vos annonces disparaissent normalement en une heure, mais cela peut prendre plus longtemps en cas de panne. Tout est supprimé après sept jours ; vous pouvez restaurer votre compte avant en vous connectant.",
+  "de": "Ja, über das Kontomenü. Ihr öffentliches Profil und Ihre Anzeigen verschwinden normalerweise innerhalb einer Stunde, bei Störungen kann es länger dauern. Nach sieben Tagen wird alles endgültig gelöscht; bis dahin können Sie Ihr Konto wiederherstellen.",
+  "tr": "Evet, hesap menüsünden. Herkese açık profiliniz ve ilanlarınız normalde bir saat içinde kaybolur, ancak kesintilerde daha uzun sürebilir. Her şey yedi gün sonra kalıcı olarak silinir; öncesinde hesabınızı geri yükleyebilirsiniz."
  },
  "السلام عليكم ورحمة الله وبركاته، أتشرف بالتقدم بملفي لشغل هذه الإمامة لدى جمعيتكم الموقرة.": {
   "en": "Peace be upon you. I am honoured to submit my profile for this imam position at your esteemed association.",
@@ -3502,11 +3502,11 @@ export const DICT: Record<string, Entry> = {
   "de": "hat Ihren Beitrag kommentiert",
   "tr": "gönderinize yorum yaptı:"
  },
- "قد يستغرق اختفاء ملفك وإعلاناتك العامة حتى ساعة واحدة، ويُحذف حسابك وكل بياناته نهائياً بعد {n} أيام ({due}).": {
-  "en": "Your public profile and ads may take up to one hour to disappear. Your account and all its data will be deleted permanently after {n} days ({due}).",
-  "fr": "La disparition de votre profil public et de vos annonces peut prendre jusqu'à une heure. Votre compte et ses données seront définitivement supprimés après {n} jours ({due}).",
-  "de": "Es kann bis zu einer Stunde dauern, bis Ihr öffentliches Profil und Ihre Anzeigen verschwinden. Ihr Konto und alle Daten werden nach {n} Tagen ({due}) endgültig gelöscht.",
-  "tr": "Herkese açık profilinizin ve ilanlarınızın kaybolması bir saate kadar sürebilir. Hesabınız ve tüm verileri {n} gün sonra ({due}) kalıcı olarak silinecek."
+ "يختفي ملفك وإعلاناتك العامة عادة خلال ساعة، وقد يستغرق ذلك وقتاً أطول أثناء الأعطال. يُحذف حسابك وكل بياناته نهائياً بعد {n} أيام ({due}).": {
+  "en": "Your public profile and ads normally disappear within an hour, but may take longer during outages. Your account and all its data will be deleted permanently after {n} days ({due}).",
+  "fr": "Votre profil public et vos annonces disparaissent normalement en une heure, mais cela peut prendre plus longtemps en cas de panne. Votre compte et ses données seront supprimés après {n} jours ({due}).",
+  "de": "Ihr öffentliches Profil und Ihre Anzeigen verschwinden normalerweise innerhalb einer Stunde, bei Störungen kann es länger dauern. Ihr Konto und alle Daten werden nach {n} Tagen ({due}) endgültig gelöscht.",
+  "tr": "Herkese açık profiliniz ve ilanlarınız normalde bir saat içinde kaybolur, ancak kesintilerde daha uzun sürebilir. Hesabınız ve verileri {n} gün sonra ({due}) kalıcı olarak silinecek."
  },
  "إن غيّرت رأيك قبل ذلك، فسجّل الدخول واضغط «استرجاع حسابي».\n\nهل تريد حذف حسابك؟": {
   "en": "If you change your mind before then, sign in and press «Restore my account».\n\nDo you want to delete your account?",
@@ -3526,11 +3526,11 @@ export const DICT: Record<string, Entry> = {
   "de": "Ihr Konto und alle Daten werden jetzt endgültig gelöscht. Das kann nicht rückgängig gemacht werden. Fortfahren?",
   "tr": "Hesabınız ve tüm verileri şimdi kalıcı olarak silinecek. Bu geri alınamaz. Devam edilsin mi?"
  },
- "قد تبقى نسخة ملفك وإعلاناتك العامة ظاهرة حتى ساعة واحدة.": {
-  "en": "A cached copy of your public profile and ads may remain visible for up to one hour.",
-  "fr": "Une copie en cache de votre profil public et de vos annonces peut rester visible jusqu'à une heure.",
-  "de": "Eine zwischengespeicherte Kopie Ihres öffentlichen Profils und Ihrer Anzeigen kann bis zu einer Stunde sichtbar bleiben.",
-  "tr": "Herkese açık profilinizin ve ilanlarınızın önbellekteki kopyası bir saate kadar görünür kalabilir."
+ "قد تبقى نسخة ملفك وإعلاناتك العامة ظاهرة عادة لمدة ساعة، ولفترة أطول أثناء الأعطال.": {
+  "en": "A cached copy of your public profile and ads may remain visible, normally for an hour and longer during outages.",
+  "fr": "Une copie en cache de votre profil public et de vos annonces peut rester visible, normalement une heure et plus longtemps en cas de panne.",
+  "de": "Eine zwischengespeicherte Kopie Ihres öffentlichen Profils und Ihrer Anzeigen kann normalerweise eine Stunde, bei Störungen länger sichtbar bleiben.",
+  "tr": "Herkese açık profilinizin ve ilanlarınızın önbellekteki kopyası normalde bir saat, kesintilerde daha uzun süre görünür kalabilir."
  },
  "تم حفظ بيانات {name} بنجاح.": {
   "en": "{name}'s details were saved.",
@@ -3988,11 +3988,11 @@ export const DICT: Record<string, Entry> = {
   "de": "Ihr Konto wird gelöscht",
   "tr": "Hesabınız silinmek üzere"
  },
- "طلبت حذف حسابك؛ قد يستغرق اختفاء ملفك وإعلاناتك العامة حتى ساعة واحدة.": {
-  "en": "You requested account deletion; your public profile and ads may take up to one hour to disappear.",
-  "fr": "Vous avez demandé la suppression de votre compte ; la disparition de votre profil public et de vos annonces peut prendre jusqu'à une heure.",
-  "de": "Sie haben die Löschung beantragt; es kann bis zu einer Stunde dauern, bis Ihr öffentliches Profil und Ihre Anzeigen verschwinden.",
-  "tr": "Hesabınızın silinmesini istediniz; herkese açık profilinizin ve ilanlarınızın kaybolması bir saate kadar sürebilir."
+ "طلبت حذف حسابك؛ يختفي ملفك وإعلاناتك العامة عادة خلال ساعة، وقد يستغرق ذلك وقتاً أطول أثناء الأعطال.": {
+  "en": "You requested account deletion; your public profile and ads normally disappear within an hour, but may take longer during outages.",
+  "fr": "Vous avez demandé la suppression de votre compte ; votre profil public et vos annonces disparaissent normalement en une heure, mais cela peut prendre plus longtemps en cas de panne.",
+  "de": "Sie haben die Löschung beantragt; Ihr öffentliches Profil und Ihre Anzeigen verschwinden normalerweise innerhalb einer Stunde, bei Störungen kann es länger dauern.",
+  "tr": "Hesabınızın silinmesini istediniz; herkese açık profiliniz ve ilanlarınız normalde bir saat içinde kaybolur, ancak kesintilerde daha uzun sürebilir."
  },
  "انتهت مهلة الأسبوع، وسيُحذف الحساب نهائياً قريباً.": {
   "en": "The one-week period is over; the account will be deleted permanently soon.",
@@ -6592,11 +6592,11 @@ export const DICT: Record<string, Entry> = {
   "de": "6. Speicherdauer",
   "tr": "6. Saklama süresi"
  },
- "نحتفظ ببياناتك ما دام حسابك قائماً. عند طلب حذف حسابك قد يستغرق اختفاء ملفك وإعلاناتك العامة حتى ساعة واحدة، ويبقى الحساب سبعة أيام يمكنك خلالها استرجاعه بتسجيل الدخول؛ ثم تُحذف نهائياً من قاعدة البيانات ملفاتك وإعلاناتك وطلبات الترشح (المرسلة والمستلمة) ورسائلك، وتُحذف الرسالة كذلك من صندوق الطرف الآخر. ويمكنك اختيار «احذفه الآن نهائياً» خلال هذه المدة فيتم الحذف فوراً من قاعدة البيانات، وقد تبقى النسخة العامة المؤقتة حتى ساعة واحدة. أما البلاغات التي أرسلتها فتحتفظ بها الإدارة للمدة اللازمة لمعالجتها فقط.": {
-  "en": "We keep your data while your account exists. After a deletion request, your public profile and ads may take up to one hour to disappear. Your account remains for seven days, during which you can restore it by signing in. Then your profiles, ads, applications and messages are permanently removed from the database, including the other party's inbox. You may choose permanent deletion now during this period; the public cache may remain for up to one hour. Reports are kept only as long as needed to handle them.",
-  "fr": "Nous conservons vos données tant que votre compte existe. Après une demande de suppression, la disparition de votre profil public et de vos annonces peut prendre une heure. Votre compte reste disponible sept jours pour restauration par connexion. Ensuite, vos profils, annonces, candidatures et messages sont supprimés de la base, y compris de la messagerie de l'autre partie. Vous pouvez demander la suppression immédiate ; le cache public peut subsister une heure. Les signalements sont conservés uniquement le temps nécessaire à leur traitement.",
-  "de": "Wir speichern Ihre Daten, solange Ihr Konto besteht. Nach einem Löschantrag kann es bis zu einer Stunde dauern, bis Ihr öffentliches Profil und Ihre Anzeigen verschwinden. Ihr Konto bleibt sieben Tage zur Wiederherstellung bestehen. Danach werden Profile, Anzeigen, Bewerbungen und Nachrichten aus der Datenbank gelöscht, auch aus dem Postfach der Gegenseite. Sie können sofortige Löschung wählen; die öffentliche Zwischenspeicherung kann bis zu einer Stunde bestehen bleiben. Meldungen werden nur so lange wie nötig aufbewahrt.",
-  "tr": "Verilerinizi hesabınız var olduğu sürece saklarız. Silme isteğinden sonra herkese açık profilinizin ve ilanlarınızın kaybolması bir saate kadar sürebilir. Hesabınızı yedi gün içinde giriş yaparak geri yükleyebilirsiniz. Ardından profilleriniz, ilanlarınız, başvurularınız ve mesajlarınız veritabanından ve karşı tarafın gelen kutusundan kalıcı olarak silinir. Hemen silmeyi seçebilirsiniz; herkese açık önbellek bir saate kadar kalabilir. Bildirimler yalnızca işlenmeleri için gereken süre boyunca saklanır."
+ "نحتفظ ببياناتك ما دام حسابك قائماً. عند طلب حذف حسابك يختفي ملفك وإعلاناتك العامة عادة خلال ساعة، وقد يستغرق ذلك وقتاً أطول أثناء الأعطال. يبقى الحساب سبعة أيام يمكنك خلالها استرجاعه بتسجيل الدخول؛ ثم تُحذف نهائياً من قاعدة البيانات ملفاتك وإعلاناتك وطلبات الترشح (المرسلة والمستلمة) ورسائلك، وتُحذف الرسالة كذلك من صندوق الطرف الآخر. ويمكنك اختيار «احذفه الآن نهائياً» خلال هذه المدة فيتم الحذف فوراً من قاعدة البيانات، وقد تبقى النسخة العامة المؤقتة لفترة أطول أثناء الأعطال. أما البلاغات التي أرسلتها فتحتفظ بها الإدارة للمدة اللازمة لمعالجتها فقط.": {
+  "en": "We keep your data while your account exists. After a deletion request, your public profile and ads normally disappear within an hour, but may take longer during outages. Your account remains for seven days, during which you can restore it by signing in. Then your profiles, ads, applications and messages are permanently removed from the database, including the other party's inbox. You may choose permanent deletion now during this period; the public cache may remain longer during outages. Reports are kept only as long as needed to handle them.",
+  "fr": "Nous conservons vos données tant que votre compte existe. Après une demande de suppression, votre profil public et vos annonces disparaissent normalement en une heure, mais cela peut prendre plus longtemps en cas de panne. Votre compte reste disponible sept jours pour restauration. Ensuite, vos profils, annonces, candidatures et messages sont supprimés de la base, y compris de la messagerie de l'autre partie. Vous pouvez demander la suppression immédiate ; le cache public peut subsister plus longtemps en cas de panne. Les signalements sont conservés uniquement le temps nécessaire à leur traitement.",
+  "de": "Wir speichern Ihre Daten, solange Ihr Konto besteht. Nach einem Löschantrag verschwinden Ihr öffentliches Profil und Ihre Anzeigen normalerweise innerhalb einer Stunde, bei Störungen kann es länger dauern. Ihr Konto bleibt sieben Tage zur Wiederherstellung bestehen. Danach werden Profile, Anzeigen, Bewerbungen und Nachrichten aus der Datenbank gelöscht, auch aus dem Postfach der Gegenseite. Sie können sofortige Löschung wählen; die öffentliche Zwischenspeicherung kann bei Störungen länger bestehen bleiben. Meldungen werden nur so lange wie nötig aufbewahrt.",
+  "tr": "Verilerinizi hesabınız var olduğu sürece saklarız. Silme isteğinden sonra herkese açık profiliniz ve ilanlarınız normalde bir saat içinde kaybolur, ancak kesintilerde daha uzun sürebilir. Hesabınızı yedi gün içinde giriş yaparak geri yükleyebilirsiniz. Ardından profilleriniz, ilanlarınız, başvurularınız ve mesajlarınız veritabanından ve karşı tarafın gelen kutusundan kalıcı olarak silinir. Hemen silmeyi seçebilirsiniz; herkese açık önbellek kesintilerde daha uzun süre kalabilir. Bildirimler yalnızca işlenmeleri için gereken süre boyunca saklanır."
  },
  "7. حقوقك": {
   "en": "7. Your rights",
@@ -6778,11 +6778,11 @@ export const DICT: Record<string, Entry> = {
   "de": "erläutert, wie mit Daten umgegangen wird und welche Wahlmöglichkeiten Sie haben.",
   "tr": "verilerin nasıl işlendiğini ve bu konudaki seçeneklerinizi açıklar."
  },
- "يمكنك طلب حذف حسابك وبياناتك من قائمة الحساب أو التواصل مع الإدارة. قد يستغرق اختفاء ملفك وإعلاناتك العامة حتى ساعة واحدة، ويُحذف الحساب نهائياً بعد سبعة أيام، ويمكنك استرجاعه قبل ذلك بتسجيل الدخول.": {
-  "en": "You can request deletion from the account menu or by contacting the team. Your public profile and ads may take up to one hour to disappear. The account is permanently deleted after seven days; you can restore it before then by signing in.",
-  "fr": "Vous pouvez demander la suppression depuis le menu du compte ou en contactant l'équipe. La disparition de votre profil public et de vos annonces peut prendre une heure. Le compte est supprimé après sept jours ; vous pouvez le restaurer avant en vous connectant.",
-  "de": "Sie können die Löschung über das Kontomenü oder beim Team beantragen. Es kann bis zu einer Stunde dauern, bis Ihr öffentliches Profil und Ihre Anzeigen verschwinden. Das Konto wird nach sieben Tagen gelöscht und kann bis dahin wiederhergestellt werden.",
-  "tr": "Silme isteğini hesap menüsünden veya yönetimle iletişime geçerek yapabilirsiniz. Herkese açık profilinizin ve ilanlarınızın kaybolması bir saate kadar sürebilir. Hesap yedi gün sonra silinir; öncesinde geri yükleyebilirsiniz."
+ "يمكنك طلب حذف حسابك وبياناتك من قائمة الحساب أو التواصل مع الإدارة. يختفي ملفك وإعلاناتك العامة عادة خلال ساعة، وقد يستغرق ذلك وقتاً أطول أثناء الأعطال. يُحذف الحساب نهائياً بعد سبعة أيام، ويمكنك استرجاعه قبل ذلك بتسجيل الدخول.": {
+  "en": "You can request deletion from the account menu or by contacting the team. Your public profile and ads normally disappear within an hour, but may take longer during outages. The account is permanently deleted after seven days; you can restore it before then by signing in.",
+  "fr": "Vous pouvez demander la suppression depuis le menu du compte ou en contactant l'équipe. Votre profil public et vos annonces disparaissent normalement en une heure, mais cela peut prendre plus longtemps en cas de panne. Le compte est supprimé après sept jours ; vous pouvez le restaurer avant en vous connectant.",
+  "de": "Sie können die Löschung über das Kontomenü oder beim Team beantragen. Ihr öffentliches Profil und Ihre Anzeigen verschwinden normalerweise innerhalb einer Stunde, bei Störungen kann es länger dauern. Das Konto wird nach sieben Tagen gelöscht und kann bis dahin wiederhergestellt werden.",
+  "tr": "Silme isteğini hesap menüsünden veya yönetimle iletişime geçerek yapabilirsiniz. Herkese açık profiliniz ve ilanlarınız normalde bir saat içinde kaybolur, ancak kesintilerde daha uzun sürebilir. Hesap yedi gün sonra silinir; öncesinde geri yükleyebilirsiniz."
  },
  "7. توفر الخدمة والتغييرات": {
   "en": "7. Service availability and changes",

@@ -37,7 +37,7 @@ test('a failed or inconsistent Firestore query never overwrites the last snapsho
   assert.equal(writes, 0);
 });
 
-test('the endpoint returns only a fresh, valid snapshot, even with a runtime context argument', async () => {
+test('the endpoint returns only a valid snapshot, even with a runtime context argument', async () => {
   const request = new Request('https://example.test/v1/counts');
   const snapshot = { generatedAt: Date.now(), counts: { ...counts, private: 'not public' }, private: 'not public' };
   const env = { PUBLIC_COUNTS: { async get() { return snapshot; } } };
@@ -48,15 +48,16 @@ test('the endpoint returns only a fresh, valid snapshot, even with a runtime con
   assert.deepEqual(await response.json(), { generatedAt: snapshot.generatedAt, counts });
 });
 
-test('missing, expired, future or malformed snapshots fail closed', async () => {
+test('missing, future or malformed snapshots fail closed', async () => {
   const now = 2_000_000;
   for (const snapshot of [
     null,
-    { generatedAt: now - 60 * 60 * 1000 - 1, counts },
     { generatedAt: now + 60_001, counts },
     { generatedAt: now, counts: { ...counts, imams: -1 } },
   ]) {
     const response = await serve(new Request('https://example.test/v1/counts'), { PUBLIC_COUNTS: { async get() { return snapshot; } } }, now);
     assert.equal(response.status, 503);
   }
+  const old = { generatedAt: now - 60 * 60 * 1000 - 1, counts };
+  assert.equal((await serve(new Request('https://example.test/v1/counts'), { PUBLIC_COUNTS: { async get() { return old; } } }, now)).status, 200);
 });

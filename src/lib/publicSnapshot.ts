@@ -19,7 +19,6 @@ const stores: { [K in Kind]: Store<K> } = {
   catalog: { state: { snapshot: null, error: null }, listeners: new Set(), pending: false, timer: null },
   home: { state: { snapshot: null, error: null }, listeners: new Set(), pending: false, timer: null },
 };
-const MAX_AGE = 59 * 60 * 1000;
 const REFRESH_AGE = 30 * 60 * 1000;
 const RETRY_DELAY = 60 * 1000;
 const url = import.meta.env.VITE_PUBLIC_COUNTS_URL;
@@ -28,7 +27,7 @@ export const publicSnapshotEnabled = !!url && url !== 'off';
 function valid<K extends Kind>(kind: K, value: unknown): value is Snapshots[K] {
   if (!value || typeof value !== 'object' || !('generatedAt' in value) || typeof value.generatedAt !== 'number') return false;
   const age = Date.now() - value.generatedAt;
-  if (!Number.isFinite(age) || age < -60_000 || age >= MAX_AGE) return false;
+  if (!Number.isFinite(age) || age < -60_000) return false;
   return kind === 'catalog'
     ? 'imams' in value && Array.isArray(value.imams) && 'mosques' in value && Array.isArray(value.mosques)
     : 'testimonials' in value && Array.isArray(value.testimonials) && 'announcements' in value
@@ -48,8 +47,6 @@ function schedule<K extends Kind>(kind: K, delay: number) {
 
 function refresh<K extends Kind>(kind: K) {
   const store = stores[kind];
-  const current = store.state.snapshot;
-  if (current && !valid(kind, current)) emit(store, { snapshot: null, error: 'Public cache expired' });
   if (store.pending) return;
   if (store.state.snapshot && Date.now() - store.state.snapshot.generatedAt < REFRESH_AGE) {
     schedule(kind, Math.max(1000, REFRESH_AGE - (Date.now() - store.state.snapshot.generatedAt)));
@@ -62,7 +59,7 @@ function refresh<K extends Kind>(kind: K) {
     .then(async (response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const snapshot: unknown = await response.json();
-      if (!valid(kind, snapshot)) throw new Error('Invalid or expired snapshot');
+      if (!valid(kind, snapshot)) throw new Error('Invalid snapshot');
       if (!store.state.snapshot || snapshot.generatedAt >= store.state.snapshot.generatedAt) {
         emit(store, { snapshot, error: null });
       }
@@ -74,10 +71,7 @@ function refresh<K extends Kind>(kind: K) {
     .finally(() => {
       clearTimeout(timeout);
       store.pending = false;
-      const snapshot = store.state.snapshot;
-      if (snapshot && !valid(kind, snapshot)) emit(store, { snapshot: null, error: 'Public cache expired' });
-      const remaining = store.state.snapshot ? MAX_AGE - (Date.now() - store.state.snapshot.generatedAt) : RETRY_DELAY;
-      schedule(kind, Math.max(1000, Math.min(RETRY_DELAY, remaining)));
+      schedule(kind, RETRY_DELAY);
     });
 }
 
@@ -102,5 +96,5 @@ export function usePublicSnapshot<K extends Kind>(kind: K, enabled: boolean): St
     };
   }, [enabled, kind, store]);
   if (!enabled || !publicSnapshotEnabled) return { snapshot: null, error: null };
-  return state.snapshot && !valid(kind, state.snapshot) ? { snapshot: null, error: 'Public cache expired' } : state;
+  return state;
 }

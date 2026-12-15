@@ -80,7 +80,7 @@ import { newsById } from './data/news';
 import { WelcomeTour, shouldShowTour } from './components/WelcomeTour';
 import type { GuideTab } from './components/GuidePage';
 import { t } from './i18n';
-import { publicSnapshotEnabled } from './lib/publicSnapshot';
+import { publicSnapshotEnabled, usePublicSnapshot } from './lib/publicSnapshot';
 
 // Loaded on demand: the statistics page pulls in the charts library, and the admin panel is for admins only.
 const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -166,15 +166,21 @@ export default function App() {
   const [guideTab, setGuideTab] = useState<GuideTab | undefined>(initial.guideTab);
   const [requestedImams, setRequestedImams] = useState(false);
   const [requestedMosques, setRequestedMosques] = useState(false);
+  const [imamTabOpen, setImamTabOpen] = useState<ImamTab>('mosque_ads');
+  const [mosqueTabOpen, setMosqueTabOpen] = useState<MosqueTab>('browse');
   const directImam = !publicSnapshotEnabled && !uid && !!sharedImamId && !requestedImams;
   const directMosque = !publicSnapshotEnabled && !uid && !!sharedMosqueId && !requestedMosques;
-  const needsImams = (currentView === 'mosque' && !directImam) || currentView === 'dashboard';
-  const needsMosques = (currentView === 'imam' && !directMosque) || currentView === 'dashboard';
-  const loadImams = ready && (!!uid || requestedImams || needsImams);
-  const loadMosques = ready && (!!uid || requestedMosques || needsMosques);
-  const data = usePlatformData(uid, role, loadImams, loadMosques);
+  const needsImams = (currentView === 'mosque' && !directImam) || currentView === 'dashboard'
+    || currentView === 'community' || (currentView === 'imam' && imamTabOpen === 'inbox');
+  const needsMosques = (currentView === 'imam' && !directMosque) || currentView === 'dashboard'
+    || (currentView === 'mosque' && mosqueTabOpen === 'inbox');
+  const loadImams = ready && (role === 'admin' || (!uid && requestedImams) || needsImams);
+  const loadMosques = ready && (role === 'admin' || (!uid && requestedMosques) || needsMosques);
+  const loadPrivatePages = currentView === 'imam' || currentView === 'mosque' || currentView === 'admin';
+  const data = usePlatformData(uid, role, loadImams, loadMosques, loadPrivatePages, currentView === 'admin');
   const { imams, mosques, applications, messages, reports, feedback } = data;
   const publicCounts = usePublicCatalogCounts(ready && (!uid || (role !== 'admin' && publicSnapshotEnabled)));
+  const publicHome = usePublicSnapshot('home', ready && (currentView === 'home' || currentView === 'testimonials'));
 
   useEffect(() => {
     if (!ready || uid) return;
@@ -189,8 +195,6 @@ export default function App() {
   const setImamPortalTab = useCallback((tab: ImamTab) => setImamPortalTabState((p) => ({ tab, seq: p.seq + 1 })), []);
   const setMosquePortalTab = useCallback((tab: MosqueTab) => setMosquePortalTabState((p) => ({ tab, seq: p.seq + 1 })), []);
   // Tab really open in each portal (the user can switch tabs inside the portal).
-  const [imamTabOpen, setImamTabOpen] = useState<ImamTab>('mosque_ads');
-  const [mosqueTabOpen, setMosqueTabOpen] = useState<MosqueTab>('browse');
 
   const setCurrentView = useCallback((view: View) => {
     setCurrentViewState(view);
@@ -373,7 +377,7 @@ export default function App() {
     role === 'imam' && myImam ? myImam.name : profile?.displayName || firebaseUser?.displayName || 'مستخدم منصة أئمة';
   // Community notifications everywhere in the site: a red count on «المجتمع / الملتقى»
   // and a message when a new comment or reply arrives (not for the ones already there when the page opened).
-  const communityNotifications = useNotifications(uid, !!uid && (role === 'imam' || role === 'admin'));
+  const communityNotifications = useNotifications(uid, !!uid && (role === 'imam' || role === 'admin'), 'unread');
   const communityUnread = communityNotifications.filter((n) => !n.read).length;
   // 0 = initial empty list, 1 = first answer from Firestore (baseline, no message), then live.
   const notifPhase = useRef(0);
@@ -520,7 +524,7 @@ export default function App() {
     if (!uid) return;
     const due = formatDeletionDate(accountDeletionDate(new Date().toISOString()));
     const ok = window.confirm(
-      t('قد يستغرق اختفاء ملفك وإعلاناتك العامة حتى ساعة واحدة، ويُحذف حسابك وكل بياناته نهائياً بعد {n} أيام ({due}).', { n: ACCOUNT_DELETION_GRACE_DAYS, due }) + '\n' +
+      t('يختفي ملفك وإعلاناتك العامة عادة خلال ساعة، وقد يستغرق ذلك وقتاً أطول أثناء الأعطال. يُحذف حسابك وكل بياناته نهائياً بعد {n} أيام ({due}).', { n: ACCOUNT_DELETION_GRACE_DAYS, due }) + '\n' +
         t('إن غيّرت رأيك قبل ذلك، فسجّل الدخول واضغط «استرجاع حسابي».\n\nهل تريد حذف حسابك؟')
     );
     if (!ok) return;
@@ -547,7 +551,7 @@ export default function App() {
   const handleDeleteAccountNow = async () => {
     if (!uid) return;
     if (!window.confirm(
-      `${t('سيُحذف حسابك وكل بياناته الآن نهائياً ولا يمكن التراجع. متابعة؟')}\n${t('قد تبقى نسخة ملفك وإعلاناتك العامة ظاهرة حتى ساعة واحدة.')}`
+      `${t('سيُحذف حسابك وكل بياناته الآن نهائياً ولا يمكن التراجع. متابعة؟')}\n${t('قد تبقى نسخة ملفك وإعلاناتك العامة ظاهرة عادة لمدة ساعة، ولفترة أطول أثناء الأعطال.')}`
     )) return;
     try {
       // Sign-in confirmation first: if it fails or is cancelled, nothing has been deleted yet.
@@ -1016,6 +1020,11 @@ export default function App() {
       {/* thin line in the colour of the section, under the header */}
       <div className="section-line" aria-hidden />
       <main ref={mainRef} className="flex-1 flex flex-col">
+        {(data.error?.source === 'القوائم العامة' || (publicHome.error && !publicHome.snapshot)) && (
+          <div role="alert" className="mx-auto mt-4 w-[92%] max-w-3xl rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-800">
+            {t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.')}
+          </div>
+        )}
         <AppErrorBoundary key={currentView}>
         <Suspense
           fallback={
@@ -1210,6 +1219,7 @@ export default function App() {
                 viewerName={displayName}
                 myImam={myImam}
                 imams={role === 'admin' ? imams : approvedImams}
+                unreadNotifications={communityNotifications}
                 onOpenAuthModal={() => setIsAuthModalOpen(true)}
                 onToast={showToast}
               />

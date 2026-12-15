@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NewsStrip } from '../NewsPage';
 import { BarChart3, Bell, BookMarked, FilePenLine, Image as ImageIcon, Loader2, MessageCircle, MessagesSquare, Mic, Pin, Plus, Settings2, Users } from 'lucide-react';
-import { CommunityPost, PostComment, PostType } from '../../types/community';
+import { CommunityNotification, CommunityPost, PostComment, PostType } from '../../types/community';
 import { ImamProfile } from '../../types';
 import {
   deletePost,
@@ -49,11 +49,12 @@ interface Props {
   viewerName: string;
   myImam: ImamProfile | null;
   imams: ImamProfile[];
+  unreadNotifications: CommunityNotification[];
   onOpenAuthModal: () => void;
   onToast: (msg: string, kind?: 'success' | 'error') => void;
 }
 
-export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, imams, onOpenAuthModal, onToast }) => {
+export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, imams, unreadNotifications, onOpenAuthModal, onToast }) => {
   const isAdmin = role === 'admin';
   const isMember = !!uid && (isAdmin || role === 'imam');
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
@@ -66,8 +67,10 @@ export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, 
   const settings = useCommunitySettings(isMember);
   const { posts, loading, error } = useCommunityPosts(uid, isMember);
   const saved = useSaved(uid, isMember);
-  const notifications = useNotifications(uid, isMember);
-  const unread = notifications.filter((n) => !n.read).length;
+  const [showBell, setShowBell] = useState(false);
+  const [notificationLimit, setNotificationLimit] = useState(30);
+  const notifications = useNotifications(uid, isMember && showBell, 'history', notificationLimit);
+  const unread = unreadNotifications.length;
 
   const imamsById = useMemo(() => new Map(imams.map((i) => [i.id, i])), [imams]);
   const viewer: CommunityViewer = {
@@ -79,7 +82,6 @@ export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, 
   };
 
   const [composer, setComposer] = useState<{ open: boolean; type?: PostType; existing: CommunityPost | null }>({ open: false, existing: null });
-  const [showBell, setShowBell] = useState(false);
   // Escape closes the notifications list.
   useEffect(() => {
     if (!showBell) return;
@@ -208,7 +210,7 @@ export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, 
             )}
             <div className="relative">
               <button
-                onClick={() => { setShowBell((v) => !v); if (!showBell) markNotificationsRead(viewer.uid, notifications); }}
+                onClick={() => { setShowBell((v) => !v); if (!showBell) void markNotificationsRead(viewer.uid, unreadNotifications).catch(() => onToast(t('تعذر تنفيذ الإجراء.'), 'error')); }}
                 aria-label={t('الإشعارات') + (unread ? t(' ({n} جديد)', { n: unread }) : '')}
                 aria-expanded={showBell}
                 className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center cursor-pointer transition ${showBell ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
@@ -223,7 +225,7 @@ export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, 
                     className="fixed sm:absolute inset-x-2 sm:inset-x-auto top-[4.5rem] sm:top-full sm:end-0 sm:mt-2 sm:w-96 z-50 bg-white text-slate-800 rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.45)] ring-1 ring-black/10 overflow-hidden">
                     <div className="flex justify-between items-center px-4 py-3 border-b border-slate-100">
                       <p className="font-black text-lg">{t('الإشعارات')}</p>
-                      {notifications.length > 0 && <button onClick={() => clearNotifications(viewer.uid)} className="text-xs font-bold text-emerald-800 hover:underline cursor-pointer">{t('مسح الكل')}</button>}
+                      {notifications.length > 0 && <button onClick={() => void clearNotifications(viewer.uid).catch(() => onToast(t('تعذر تنفيذ الإجراء.'), 'error'))} className="text-xs font-bold text-emerald-800 hover:underline cursor-pointer">{t('مسح الكل')}</button>}
                     </div>
                     {notifications.length === 0 && <p className="text-sm text-slate-500 px-4 py-8 text-center">{t('لا توجد إشعارات بعد.')}</p>}
                     <ul className="max-h-[60dvh] overflow-y-auto p-1.5">
@@ -240,6 +242,9 @@ export const CommunityPage: React.FC<Props> = ({ uid, role, viewerName, myImam, 
                           </button>
                         </li>
                       ))}
+                      {notifications.length === notificationLimit && (
+                        <li><button onClick={() => setNotificationLimit((n) => n + 30)} className="w-full py-3 text-sm font-bold text-emerald-800 cursor-pointer">{t('عرض المزيد')}</button></li>
+                      )}
                     </ul>
                   </div>
                 </>

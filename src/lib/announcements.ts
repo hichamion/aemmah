@@ -44,9 +44,8 @@ export function useAnnouncements(all = false) {
   const [showDefaults, setShowDefaults] = useState(true);
   const cached = !all && publicSnapshotEnabled;
   const home = usePublicSnapshot('home', cached);
-  const fallback = cached && !!home.error && !home.snapshot;
   useEffect(() => {
-    if (cached && !fallback) return;
+    if (cached) return;
     const a = onSnapshot(
       collection(db, 'announcements'),
       (s) => setItems(s.docs.map((d) => ({ ...(d.data() as Omit<Announcement, 'id'>), id: d.id })).sort((x, y) => x.order - y.order)),
@@ -61,8 +60,8 @@ export function useAnnouncements(all = false) {
       a();
       b();
     };
-  }, [cached, fallback]);
-  return cached && !fallback
+  }, [cached]);
+  return cached
     ? { items: [...(home.snapshot?.announcements ?? [])].sort((a, b) => a.order - b.order), showDefaults: home.snapshot?.showDefaults ?? true }
     : { items, showDefaults };
 }

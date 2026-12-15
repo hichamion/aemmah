@@ -6,6 +6,8 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
+  orderBy,
+  limit,
   query,
   runTransaction,
   setDoc,
@@ -130,7 +132,7 @@ export async function saveCommunitySettings(patch: Partial<CommunitySettings>) {
   await setDoc(doc(db, 'communitySettings', 'main'), patch, { merge: true });
 }
 
-/** Published posts + the viewer's own posts (drafts included). */
+/** Published posts and the viewer's drafts. */
 export function useCommunityPosts(uid: string | null, enabled: boolean) {
   const [published, setPublished] = useState<CommunityPost[]>([]);
   const [mine, setMine] = useState<CommunityPost[]>([]);
@@ -153,7 +155,7 @@ export function useCommunityPosts(uid: string | null, enabled: boolean) {
       setPublished(map(s));
       setLoading(false);
     }, onErr);
-    const u2 = onSnapshot(query(collection(db, 'posts'), where('authorUid', '==', uid)), (s) => setMine(map(s)), onErr);
+    const u2 = onSnapshot(query(collection(db, 'posts'), where('authorUid', '==', uid), where('status', '==', 'draft')), (s) => setMine(map(s)), onErr);
     return () => {
       u1();
       u2();
@@ -210,16 +212,21 @@ export function useSaved(uid: string | null, enabled: boolean) {
   return saved;
 }
 
-export function useNotifications(uid: string | null, enabled: boolean) {
+export function useNotifications(uid: string | null, enabled: boolean, mode: 'unread' | 'history' = 'history', historyLimit = 30) {
   const [items, setItems] = useState<CommunityNotification[]>([]);
   useEffect(() => {
-    if (!uid || !enabled) return;
+    if (!uid || !enabled) {
+      setItems([]);
+      return;
+    }
     return onSnapshot(
-      collection(db, 'users', uid, 'notifications'),
+      mode === 'unread'
+        ? query(collection(db, 'users', uid, 'notifications'), where('read', '==', false))
+        : query(collection(db, 'users', uid, 'notifications'), orderBy('createdAt', 'desc'), limit(historyLimit)),
       (s) => setItems(s.docs.map((d) => ({ ...(d.data() as CommunityNotification), id: d.id })).sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
-      () => {}
+      (error) => console.error('[notifications]', error)
     );
-  }, [uid, enabled]);
+  }, [uid, enabled, mode, historyLimit]);
   return items;
 }
 
@@ -522,7 +529,7 @@ export async function deleteComment(postId: string, comment: PostComment) {
 }
 
 export async function markNotificationsRead(uid: string, items: CommunityNotification[]) {
-  await Promise.all(items.filter((n) => !n.read).map((n) => updateDoc(doc(db, 'users', uid, 'notifications', n.id), { read: true }).catch(() => {})));
+  await Promise.all(items.filter((n) => !n.read).map((n) => updateDoc(doc(db, 'users', uid, 'notifications', n.id), { read: true })));
 }
 
 export async function clearNotifications(uid: string) {

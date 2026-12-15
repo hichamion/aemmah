@@ -1,8 +1,7 @@
 import firebaseConfig from '../../src/firebase-applet-config.json' with { type: 'json' };
-import { CATALOG_KEY, HOME_KEY, MAX_CATALOG_AGE_MS, refreshCatalog } from './catalog.mjs';
+import { CATALOG_KEY, HOME_KEY, refreshCatalog } from './catalog.mjs';
 
 const SNAPSHOT_KEY = 'public-counts-v1';
-const MAX_AGE_MS = 60 * 60 * 1000;
 
 const filter = (field, value) => ({
   fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } },
@@ -64,7 +63,7 @@ export async function serve(request, env, now = Date.now()) {
     if (url.pathname === '/v1/catalog' || url.pathname === '/v1/home') {
       const { value, metadata } = await env.PUBLIC_COUNTS.getWithMetadata(url.pathname === '/v1/catalog' ? CATALOG_KEY : HOME_KEY, 'stream');
       const age = now - metadata?.generatedAt;
-      if (!value || typeof metadata?.generatedAt !== 'number' || !Number.isFinite(age) || age < -60_000 || age >= MAX_CATALOG_AGE_MS) {
+      if (!value || typeof metadata?.generatedAt !== 'number' || !Number.isFinite(age) || age < -60_000) {
         return new Response('Public catalog unavailable', { status: 503, headers });
       }
       return new Response(value, { headers: { ...headers, 'Content-Type': 'application/json' } });
@@ -73,7 +72,7 @@ export async function serve(request, env, now = Date.now()) {
     const age = now - snapshot?.generatedAt;
     const counts = snapshot?.counts;
     const validCount = (value) => Number.isSafeInteger(value) && value >= 0;
-    if (typeof snapshot?.generatedAt !== 'number' || !Number.isFinite(age) || age < -60_000 || age > MAX_AGE_MS
+    if (typeof snapshot?.generatedAt !== 'number' || !Number.isFinite(age) || age < -60_000
       || !counts || !validCount(counts.imams) || !validCount(counts.mosques)
       || !validCount(counts.approvedImams) || !validCount(counts.approvedMosques)
       || counts.imams > counts.approvedImams || counts.mosques > counts.approvedMosques) {
