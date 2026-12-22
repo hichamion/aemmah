@@ -346,6 +346,20 @@ service cloud.firestore {
     }
 
     // ---------- reports ----------
+    // Log of the changes imams and mosques make to their own profiles. The owner writes an entry with its own
+    // edit; only admins read it, mark it reviewed, undo it, or delete it.
+    match /profileEdits/{editId} {
+      allow create: if signedIn()
+        && incoming().editorUid == me()
+        && incoming().ownerUid == me()
+        && (isImamUser() || isMosqueUser())
+        && incoming().targetType in ['imam', 'mosque']
+        && incoming().changes is map
+        && incoming().reviewedAt == null;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && changedKeys().hasOnly(['reviewedAt', 'reviewedBy', 'revertedAt']);
+    }
+
     match /reports/{reportId} {
       allow read, update, delete: if isAdmin();
       allow create: if signedIn()
