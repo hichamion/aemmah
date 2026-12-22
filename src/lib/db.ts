@@ -20,8 +20,10 @@ import {
   addDoc,
   orderBy,
   limit,
+  WriteBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import type { ProfileEdit } from '../types';
 import { compressImage } from './image';
 import { ACCOUNT_DELETION_GRACE_DAYS } from '../config';
 import {
@@ -558,6 +560,113 @@ export type ImamEditableFields = Pick<
   | 'availableAfterDate'
 >;
 
+// ---------------------------------------------------------------------------
+// Edit log: when an imam or a mosque changes its own profile, the change is written next to the save
+// (same batch) so the admin can review it, and undo it if needed.
+// ---------------------------------------------------------------------------
+
+const UNLOGGED_KEYS = new Set(['updatedAt', 'createdAt', 'photo']);
+
+/** Field-by-field difference between the stored profile and the new one (only fields the new data sets). */
+function diffForLog(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const changes: ProfileEdit['changes'] = {};
+  let photoChanged = false;
+  for (const k of Object.keys(after)) {
+    if (k === 'photo') {
+      if ((before.photo ?? '') !== (after.photo ?? '')) photoChanged = true;
+      continue;
+    }
+    if (UNLOGGED_KEYS.has(k) || after[k] === undefined) continue;
+    if (JSON.stringify(before[k] ?? null) === JSON.stringify(after[k] ?? null)) continue;
+    changes[k] = { before: before[k] ?? null, after: after[k], had: k in before };
+  }
+  return { changes, photoChanged };
+}
+
+/** Adds the log entry of an owner's edit to the batch (nothing is written when nothing changed). */
+function addProfileEditLog(
+  batch: WriteBatch,
+  p: { targetType: 'imam' | 'mosque'; targetId: string; targetName: string; ownerUid: string; editorUid: string; changes: ProfileEdit['changes']; photoChanged: boolean },
+) {
+  if (!Object.keys(p.changes).length && !p.photoChanged) return;
+  // Stored values must be plain data (no undefined).
+  const clean = JSON.parse(JSON.stringify(p.changes)) as ProfileEdit['changes'];
+  batch.set(doc(collection(db, 'profileEdits')), {
+    targetType: p.targetType,
+    targetId: p.targetId,
+    targetName: (p.targetName || '').slice(0, 150),
+    ownerUid: p.ownerUid,
+    editorUid: p.editorUid,
+    at: nowIso(),
+    changes: clean,
+    photoChanged: p.photoChanged,
+    reviewedAt: null,
+    reviewedBy: null,
+    revertedAt: null,
+  });
+}
+
+/** Owner-side single-field change (availability, Ramadan note, opening or closing a mosque), logged when the owner makes it. */
+async function patchWithLog(targetType: 'imam' | 'mosque', id: string, patch: Record<string, unknown>) {
+  const ref = doc(db, targetType === 'imam' ? 'imams' : 'mosques', id);
+  const before = ((await getDoc(ref)).data() ?? {}) as Record<string, unknown>;
+  const batch = writeBatch(db);
+  batch.update(ref, patch);
+  const uid = auth.currentUser?.uid;
+  if (uid && uid === before.ownerUid) {
+    const { changes, photoChanged } = diffForLog(before, patch);
+    addProfileEditLog(batch, {
+      targetType,
+      targetId: id,
+      targetName: String(before.name ?? before.mosqueName ?? ''),
+      ownerUid: String(before.ownerUid),
+      editorUid: uid,
+      changes,
+      photoChanged,
+    });
+  }
+  await batch.commit();
+}
+
+/** Admin: the latest profile edits made by imams and mosques, live. */
+export function useProfileEdits(enabled: boolean): { edits: ProfileEdit[]; unreviewed: number; loading: boolean } {
+  const [edits, setEdits] = useState<ProfileEdit[]>([]);
+  const [loading, setLoading] = useState(enabled);
+  useEffect(() => {
+    if (!enabled) return;
+    return onSnapshot(
+      query(collection(db, 'profileEdits'), orderBy('at', 'desc'), limit(200)),
+      (snap) => {
+        setEdits(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ProfileEdit, 'id'>) })));
+        setLoading(false);
+      },
+      (err) => {
+        console.warn('[profileEdits]', err);
+        setLoading(false);
+      },
+    );
+  }, [enabled]);
+  const unreviewed = edits.filter((e) => !e.reviewedAt && !e.revertedAt).length;
+  return { edits, unreviewed, loading };
+}
+
+/** Admin: marks an edit as looked at. */
+export async function markProfileEditReviewed(id: string) {
+  await updateDoc(doc(db, 'profileEdits', id), { reviewedAt: nowIso(), reviewedBy: auth.currentUser?.uid ?? '' });
+}
+
+/** Admin: puts the profile back as it was before this edit, and marks the edit as undone. */
+export async function revertProfileEdit(edit: ProfileEdit) {
+  const coll = edit.targetType === 'imam' ? 'imams' : 'mosques';
+  const patch: Record<string, unknown> = { updatedAt: nowIso() };
+  for (const [k, c] of Object.entries(edit.changes)) patch[k] = c.had ? c.before : deleteField();
+  const batch = writeBatch(db);
+  batch.update(doc(db, coll, edit.targetId), patch);
+  batch.update(doc(db, 'profileEdits', edit.id), { revertedAt: nowIso(), reviewedAt: nowIso(), reviewedBy: auth.currentUser?.uid ?? '' });
+  await batch.commit();
+  if (edit.targetType === 'imam') contactCache.delete(`imam:${edit.targetId}`);
+}
+
 export async function saveImam(params: {
   existing: ImamProfile | null;
   fields: ImamEditableFields;
@@ -607,17 +716,21 @@ export async function saveImam(params: {
     });
   }
   batch.set(doc(db, 'imamContacts', id), { ...contact, ownerUid });
+  if (existing && !actorIsAdmin && existing.ownerUid === actorUid) {
+    const { changes, photoChanged } = diffForLog(existing as unknown as Record<string, unknown>, data);
+    addProfileEditLog(batch, { targetType: 'imam', targetId: id, targetName: existing.name, ownerUid, editorUid: actorUid, changes, photoChanged });
+  }
   await batch.commit();
   contactCache.delete(`imam:${id}`);
   return id;
 }
 
 export async function updateImamAvailability(id: string, availabilityState: AvailabilityState) {
-  await updateDoc(doc(db, 'imams', id), { availabilityState, updatedAt: nowIso() });
+  await patchWithLog('imam', id, { availabilityState, updatedAt: nowIso() });
 }
 
 export async function updateImamRamadan(id: string, ramadanNote: string, availableAfterDate: string) {
-  await updateDoc(doc(db, 'imams', id), { ramadanNote, availableAfterDate, updatedAt: nowIso() });
+  await patchWithLog('imam', id, { ramadanNote, availableAfterDate, updatedAt: nowIso() });
 }
 
 export async function setImamApproval(id: string, status: 'approved' | 'rejected') {
@@ -741,6 +854,10 @@ export async function saveMosque(params: {
   const batch = writeBatch(db);
   if (existing) {
     batch.set(doc(db, 'mosques', id), { ...fields, updatedAt: nowIso() }, { merge: true });
+    if (!actorIsAdmin && existing.ownerUid === actorUid) {
+      const { changes } = diffForLog(existing as unknown as Record<string, unknown>, fields as unknown as Record<string, unknown>);
+      addProfileEditLog(batch, { targetType: 'mosque', targetId: id, targetName: existing.mosqueName, ownerUid, editorUid: actorUid, changes, photoChanged: false });
+    }
   } else {
     batch.set(doc(db, 'mosques', id), {
       ...fields,
@@ -792,7 +909,7 @@ async function refreshOwnerVerified(ownerUid: string) {
 }
 
 export async function setMosqueActive(id: string, activeState: 'active' | 'closed') {
-  await updateDoc(doc(db, 'mosques', id), { activeState, updatedAt: nowIso() });
+  await patchWithLog('mosque', id, { activeState, updatedAt: nowIso() });
 }
 
 export async function deleteMosque(mosque: Pick<MosqueJob, 'id' | 'ownerUid'>, refreshVerified = true) {
