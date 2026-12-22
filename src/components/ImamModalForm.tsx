@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ImamContact, ImamFormFiles, ImamProfile, KhateebInfo } from '../types';
 import type { ImamEditableFields } from '../lib/db';
-import { describeError, openPrivateDocument, useContact, useRecitationAudio, validateDocumentFile } from '../lib/db';
+import { describeError, useContact, useRecitationAudio } from '../lib/db';
 import { RecitationManager } from './Recitation';
 import { compressImage } from '../lib/image';
 import {
@@ -20,7 +20,7 @@ import {
   splitList,
 } from '../utils/helpers';
 import { CertificateEditor, ExperienceEditor, LanguagesEditor, PreferredLocationsEditor } from './ImamCvEditor';
-import { X, Upload, Video, CheckCircle2, RotateCcw, Loader2, Mic } from 'lucide-react';
+import { X, Upload, Video, RotateCcw, Loader2, Mic } from 'lucide-react';
 import { useDialog } from '../lib/useDialog';
 import { t } from '../i18n';
 import { PhoneField } from './PhoneField';
@@ -87,8 +87,6 @@ export const ImamModalForm: React.FC<ImamModalFormProps> = ({ isOpen, onClose, o
   const cleanLanguages = () => (fields.languageList || []).filter((l) => l.name.trim()).map((l) => ({ ...l, name: l.name.trim().slice(0, 40) }));
   const [photoPreview, setPhotoPreview] = useState<string>('');
   const [photoChanged, setPhotoChanged] = useState(false);
-  const [visaFile, setVisaFile] = useState<File | null>(null);
-  const [certsFile, setCertsFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -98,8 +96,6 @@ export const ImamModalForm: React.FC<ImamModalFormProps> = ({ isOpen, onClose, o
   useEffect(() => {
     if (!isOpen) return;
     setFormError(null);
-    setVisaFile(null);
-    setCertsFile(null);
     setPhotoChanged(false);
     setContact(EMPTY_CONTACT);
     if (initialData) {
@@ -177,19 +173,6 @@ export const ImamModalForm: React.FC<ImamModalFormProps> = ({ isOpen, onClose, o
     }
   };
 
-  const pickDocument = (setter: (f: File | null) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    if (file) {
-      const problem = validateDocumentFile(file);
-      if (problem) {
-        onError(problem);
-        e.target.value = '';
-        return;
-      }
-    }
-    setter(file);
-  };
-
   const validate = (): string | null => {
     if (!fields.name.trim()) return t('الاسم مطلوب.');
     // Everything else is optional; the age is checked only when given.
@@ -257,8 +240,6 @@ export const ImamModalForm: React.FC<ImamModalFormProps> = ({ isOpen, onClose, o
         },
         {
           photo: photoChanged ? photoPreview : undefined,
-          visaFile: fields.hasVisa === 'yes' ? visaFile : null,
-          certsFile: fields.hasCerts === 'yes' ? certsFile : null,
         }
       );
     } catch (err) {
@@ -378,27 +359,6 @@ export const ImamModalForm: React.FC<ImamModalFormProps> = ({ isOpen, onClose, o
               </div>
             </div>
 
-            {fields.hasVisa === 'yes' && (
-              <div className="bg-white p-3.5 rounded-xl border border-sky-200 space-y-2">
-                <label htmlFor="im-visa-file" className="block font-bold text-sky-900">
-                  {t('رفع نسخة الفيزا / الإقامة (PDF أو صورة، 5MB كحد أقصى) — تراها الإدارة فقط:')}
-                </label>
-                <input id="im-visa-file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={pickDocument(setVisaFile)}
-                  className="w-full border border-slate-200 rounded-lg p-1.5 bg-slate-50 text-xs" />
-                {(visaFile || initialData?.visaFileName) && (
-                  <p className="text-xs text-sky-700 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
-                    <span>{visaFile ? t('سيتم رفع: {name}', { name: visaFile.name }) : t('الملف الحالي: {name}', { name: initialData?.visaFileName || '' })}</span>
-                    {!visaFile && initialData?.visaFilePath?.startsWith('privateDocs/') && (
-                      <button type="button" className="underline text-sky-800 ms-1 cursor-pointer"
-                        onClick={() => openPrivateDocument(initialData.visaFilePath!).catch((e) => onError(e instanceof Error ? e.message : t('تعذر فتح الملف.')))}>
-                        {t('عرض')}
-                      </button>
-                    )}
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* SECTION 3: availability and title */}
@@ -623,27 +583,6 @@ export const ImamModalForm: React.FC<ImamModalFormProps> = ({ isOpen, onClose, o
               <LanguagesEditor value={fields.languageList || []} onChange={(v) => set('languageList', v)} />
             </fieldset>
 
-            {fields.hasCerts === 'yes' && (
-              <div className="bg-white p-3.5 rounded-xl border border-emerald-200 space-y-2">
-                <label htmlFor="im-certs-file" className="block font-bold text-emerald-900">
-                  {t('رفع الشواهد / السند في ملف واحد (PDF أو صورة، 5MB كحد أقصى) — تراها الإدارة فقط:')}
-                </label>
-                <input id="im-certs-file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={pickDocument(setCertsFile)}
-                  className="w-full border border-slate-200 rounded-lg p-1.5 bg-slate-50 text-xs" />
-                {(certsFile || initialData?.certsFileName) && (
-                  <p className="text-xs text-emerald-700 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{certsFile ? t('سيتم رفع: {name}', { name: certsFile.name }) : t('الملف الحالي: {name}', { name: initialData?.certsFileName || '' })}</span>
-                    {!certsFile && initialData?.certsFilePath?.startsWith('privateDocs/') && (
-                      <button type="button" className="underline text-sky-800 ms-1 cursor-pointer"
-                        onClick={() => openPrivateDocument(initialData.certsFilePath!).catch((e) => onError(e instanceof Error ? e.message : t('تعذر فتح الملف.')))}>
-                        {t('عرض')}
-                      </button>
-                    )}
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* SECTION: positions held */}

@@ -21,7 +21,6 @@ import {
 import { ImamContact, ImamProfile } from '../types';
 import {
   cleanCvText,
-  formatPreferredLocations,
   getSafeImamAvatar,
   imamLanguages,
   imamTitle,
@@ -443,7 +442,6 @@ export const ImamCvSheet = React.forwardRef<HTMLDivElement, Props>(
                 value={visaStatusText(imam)}
               />
               <Row label={t('التفاصيل')} value={imam.hasVisa === 'yes' || imam.livesInEurope ? imam.visaDetails : ''} />
-              <Row label={t('الدول المفضلة')} value={formatPreferredLocations(imam.preferredLocations)} />
             </div>
           </section>
 
