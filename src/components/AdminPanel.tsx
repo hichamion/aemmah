@@ -13,7 +13,7 @@ import { ProfileEditsAdmin } from './ProfileEditsAdmin';
 import { useProfileEdits } from '../lib/db';
 import { useTestimonials } from '../lib/testimonials';
 import { ProfileStat, useProfileStats } from '../lib/profileStats';
-import { CheckCircle2, XCircle, Edit3, Trash2, Eye, Flag, Mic, Clock, Mail, Plus, MessageSquare, BarChart3, Headphones, Megaphone, MessageCircle, Quote, Pause, Play, Users } from 'lucide-react';
+import { CheckCircle2, XCircle, Edit3, Trash2, Eye, Flag, Mic, Clock, Mail, Plus, MessageSquare, BarChart3, Headphones, Megaphone, MessageCircle, Quote, Pause, Play, Users, ArrowRight } from 'lucide-react';
 
 type ActionTone = 'emerald' | 'sky' | 'amber' | 'slate' | 'red';
 interface AdminAction {
@@ -123,12 +123,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [composeRequest, setComposeRequest] = useState<{ type: 'imam' | 'mosque'; id: string; seq: number } | null>(null);
   const messageTo = (type: 'imam' | 'mosque', id: string) => {
     setComposeRequest((prev) => ({ type, id, seq: (prev?.seq ?? 0) + 1 }));
-    setActiveTab('inbox');
+    openTab('inbox');
   };
   // Views of each profile and plays of each recitation (admins only, see lib/profileStats).
   const profileStats = useProfileStats(true);
   const [imamFilter, setImamFilter] = useState<'all' | 'published' | 'paused' | 'pending' | 'rejected'>('all');
-  const [activeTab, setActiveTab] = useState<'pending' | 'all_imams' | 'all_mosques' | 'reports' | 'feedback' | 'inbox' | 'visits' | 'ads' | 'whatsapp' | 'testimonials' | 'communications' | 'profile_edits'>('pending');
+  type AdminTab = 'pending' | 'all_imams' | 'all_mosques' | 'reports' | 'feedback' | 'inbox' | 'visits' | 'ads' | 'whatsapp' | 'testimonials' | 'communications' | 'profile_edits';
+  const [activeTab, setActiveTab] = useState<AdminTab>('pending');
+  // The dashboard home (grouped tiles) is shown until one tile is opened.
+  const [showHome, setShowHome] = useState(true);
+  const openTab = (tab: AdminTab) => {
+    setActiveTab(tab);
+    setShowHome(false);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const profileEdits = useProfileEdits(true);
   const unreadAdmin = inbox.messages.filter(
     (m) => !m.isRead && (m.receiverUid === 'admin' || m.receiverUid === inbox.currentUid)
@@ -141,6 +149,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const pendingTestimonials = allTestimonials.items.filter((x) => x.status === 'pending').length;
   const newFeedback = feedback.filter((f) => f.status === 'new');
   const totalPendingCount = pendingImams.length + pendingMosques.length;
+  const counts: AdminCounts = {
+    pending: totalPendingCount,
+    imams: imams.length,
+    mosques: mosques.length,
+    reports: pendingReports.length,
+    feedback: newFeedback.length,
+    unread: unreadAdmin,
+    testimonials: pendingTestimonials,
+    edits: profileEdits.unreviewed,
+  };
 
   return (
     <section className="flex-1 py-6 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-6">
@@ -227,160 +245,58 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 text-xs">
-        <button
-          onClick={() => setActiveTab('pending')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'pending'
-              ? 'bg-amber-500 text-slate-950 shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Clock className="w-4 h-4" />
-          <span>الطلبات الجديدة بانتظار الموافقة ({totalPendingCount})</span>
-        </button>
+      {/* Dashboard home: tiles grouped by purpose. Each tile opens one tab below. */}
+      {showHome ? (
+        <div className="space-y-5">
+          {ADMIN_GROUPS.map((g) => (
+            <div key={g.title} className={`rounded-3xl border-2 p-4 sm:p-5 space-y-3 ${g.box}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className={`font-black text-base ${g.heading}`}>{g.title}</h3>
+                <span className="text-xs font-bold text-slate-500">{g.hint}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {g.items.map((it) => {
+                  const count = it.count ? it.count(counts) : undefined;
+                  return (
+                    <button
+                      key={it.tab}
+                      type="button"
+                      onClick={() => openTab(it.tab)}
+                      className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 flex items-center gap-3 text-start cursor-pointer shadow-sm transition"
+                    >
+                      <span className={`w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 ${it.icon}`}>
+                        {it.glyph}
+                      </span>
+                      <span className="flex-1 font-black text-sm text-slate-900">{it.label}</span>
+                      {it.isNew && <span className="text-[11px] font-black text-amber-800 bg-amber-100 rounded-full px-2 py-0.5">جديد</span>}
+                      {count !== undefined && (
+                        <span className={`min-w-[1.75rem] h-6 px-2 rounded-full inline-flex items-center justify-center text-xs font-black text-white ${count > 0 ? it.badge : 'bg-slate-400'}`}>
+                          {count}
+                        </span>
+                      )}
+                      <span className="text-slate-400 text-lg">‹</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {g.note && <p className="text-xs text-slate-600">{g.note}</p>}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setShowHome(true)}
+            className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-black text-xs px-3.5 py-2 rounded-xl cursor-pointer"
+          >
+            <ArrowRight className="w-4 h-4" /> رجوع إلى اللوحة
+          </button>
+          <span className="font-black text-sm text-slate-800">{ADMIN_TAB_TITLES[activeTab]}</span>
+        </div>
+      )}
 
-        <button
-          onClick={() => setActiveTab('all_imams')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'all_imams'
-              ? 'bg-emerald-700 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Mic className="w-4 h-4" />
-          <span>إدارة وتعديل جميع الأئمة ({imams.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('all_mosques')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'all_mosques'
-              ? 'bg-sky-600 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <MosqueIcon className="w-4 h-4" />
-          <span>إدارة وتعديل جميع المساجد ({mosques.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('reports')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'reports'
-              ? 'bg-red-600 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Flag className="w-4 h-4" />
-          <span>مراجعة البلاغات ({pendingReports.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('feedback')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'feedback'
-              ? 'bg-sky-700 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <MessageSquare className="w-4 h-4" />
-          <span>رسائل الزوار والاقتراحات</span>
-          {newFeedback.length > 0 && (
-            <span className="bg-red-500 text-white text-xs px-1.5 rounded-full font-black">{newFeedback.length}</span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('inbox')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'inbox'
-              ? 'bg-slate-900 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Mail className="w-4 h-4" />
-          <span>رسائل الإدارة</span>
-          {unreadAdmin > 0 && (
-            <span className="bg-red-500 text-white text-xs px-1.5 rounded-full font-black">{unreadAdmin}</span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('visits')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'visits'
-              ? 'bg-emerald-800 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          <span>إحصاءات الزيارات</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('ads')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'ads'
-              ? 'bg-amber-500 text-slate-950 shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Megaphone className="w-4 h-4" />
-          <span>إعلانات الواجهة</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('testimonials')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'testimonials'
-              ? 'bg-amber-600 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Quote className="w-4 h-4" />
-          <span>آراء الزوار{pendingTestimonials > 0 ? ` (${pendingTestimonials})` : ''}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('communications')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'communications'
-              ? 'bg-teal-700 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>متابعة التواصل</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('profile_edits')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'profile_edits'
-              ? 'bg-amber-600 text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Edit3 className="w-4 h-4" />
-          <span>تعديلات الملفات{profileEdits.unreviewed > 0 ? ` (${profileEdits.unreviewed} جديد)` : ''}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('whatsapp')}
-          className={`px-4 py-2.5 rounded-xl font-black transition cursor-pointer flex items-center gap-2 ${
-            activeTab === 'whatsapp'
-              ? 'bg-[#25D366] text-white shadow-md'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <MessageCircle className="w-4 h-4" />
-          <span>رسائل واتساب</span>
-        </button>
-      </div>
-
-      {/* TAB 1: PENDING APPROVALS */}
+      {!showHome && (<>
       {activeTab === 'pending' && (
         <div className="space-y-6">
           {totalPendingCount === 0 ? (
@@ -815,9 +731,112 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {activeTab === 'ads' && <AnnouncementsAdmin onDone={(m) => onToast(m)} onError={(m) => onToast(m, 'error')} />}
 
       {activeTab === 'inbox' && <InboxCenter currentRole="admin" {...inbox} composeRequest={composeRequest} onComposeOpened={() => setComposeRequest(null)} />}
+
+      </>)}
     </section>
   );
 };
+
+/** Numbers shown on the dashboard tiles. */
+interface AdminCounts {
+  pending: number;
+  imams: number;
+  mosques: number;
+  reports: number;
+  feedback: number;
+  unread: number;
+  testimonials: number;
+  edits: number;
+}
+
+type AdminTabKey = keyof AdminTabTitles;
+type AdminTabTitles = {
+  pending: string; all_imams: string; all_mosques: string; reports: string; feedback: string; inbox: string;
+  visits: string; ads: string; whatsapp: string; testimonials: string; communications: string; profile_edits: string;
+};
+
+const ADMIN_TAB_TITLES: AdminTabTitles = {
+  pending: 'الطلبات الجديدة بانتظار الموافقة',
+  all_imams: 'إدارة وتعديل الأئمة',
+  all_mosques: 'إدارة وتعديل المساجد',
+  reports: 'مراجعة البلاغات',
+  feedback: 'رسائل الزوار والاقتراحات',
+  inbox: 'رسائل الإدارة',
+  visits: 'إحصاءات الزيارات',
+  ads: 'إعلانات الواجهة',
+  whatsapp: 'رسائل واتساب',
+  testimonials: 'آراء الزوار',
+  communications: 'متابعة التواصل',
+  profile_edits: 'تعديلات الملفات',
+};
+
+interface AdminGroupItem {
+  tab: AdminTabKey;
+  label: string;
+  glyph: React.ReactNode;
+  /** Tailwind background of the icon square. */
+  icon: string;
+  /** Tailwind background of the count badge. */
+  badge: string;
+  count?: (c: AdminCounts) => number;
+  isNew?: boolean;
+}
+
+interface AdminGroup {
+  title: string;
+  hint: string;
+  note?: string;
+  box: string;
+  heading: string;
+  items: AdminGroupItem[];
+}
+
+const ADMIN_GROUPS: AdminGroup[] = [
+  {
+    title: 'المحتوى والبيانات',
+    hint: 'تعديل الملفات',
+    box: 'bg-emerald-50 border-emerald-300',
+    heading: 'text-emerald-900',
+    items: [
+      { tab: 'all_imams', label: 'إدارة وتعديل الأئمة', glyph: <Mic className="w-4 h-4" />, icon: 'bg-emerald-600', badge: 'bg-emerald-600', count: (c) => c.imams },
+      { tab: 'all_mosques', label: 'إدارة وتعديل المساجد', glyph: <MosqueIcon className="w-4 h-4" />, icon: 'bg-sky-600', badge: 'bg-sky-600', count: (c) => c.mosques },
+      { tab: 'profile_edits', label: 'تعديلات الملفات', glyph: <Edit3 className="w-4 h-4" />, icon: 'bg-amber-600', badge: 'bg-amber-600', count: (c) => c.edits, isNew: true },
+    ],
+  },
+  {
+    title: 'الطلبات والرقابة',
+    hint: 'ما يحتاج قراراً',
+    box: 'bg-red-50 border-red-300',
+    heading: 'text-red-900',
+    items: [
+      { tab: 'pending', label: 'الطلبات الجديدة بانتظار الموافقة', glyph: <Clock className="w-4 h-4" />, icon: 'bg-amber-500', badge: 'bg-amber-500', count: (c) => c.pending },
+      { tab: 'reports', label: 'مراجعة البلاغات', glyph: <Flag className="w-4 h-4" />, icon: 'bg-red-600', badge: 'bg-red-600', count: (c) => c.reports },
+      { tab: 'communications', label: 'متابعة التواصل', glyph: <Users className="w-4 h-4" />, icon: 'bg-teal-700', badge: 'bg-teal-700' },
+    ],
+  },
+  {
+    title: 'التواصل وصندوق الوارد',
+    hint: 'الرسائل',
+    box: 'bg-indigo-50 border-indigo-300',
+    heading: 'text-indigo-900',
+    items: [
+      { tab: 'inbox', label: 'رسائل الإدارة', glyph: <Mail className="w-4 h-4" />, icon: 'bg-indigo-700', badge: 'bg-indigo-700', count: (c) => c.unread },
+      { tab: 'feedback', label: 'رسائل الزوار والاقتراحات', glyph: <MessageSquare className="w-4 h-4" />, icon: 'bg-blue-600', badge: 'bg-blue-600', count: (c) => c.feedback },
+      { tab: 'whatsapp', label: 'رسائل واتساب', glyph: <MessageCircle className="w-4 h-4" />, icon: 'bg-[#25D366]', badge: 'bg-[#25D366]' },
+      { tab: 'testimonials', label: 'آراء الزوار', glyph: <Quote className="w-4 h-4" />, icon: 'bg-amber-500', badge: 'bg-amber-600', count: (c) => c.testimonials },
+    ],
+  },
+  {
+    title: 'التقارير والإعلانات',
+    hint: 'العرض والنشر',
+    box: 'bg-yellow-50 border-yellow-400',
+    heading: 'text-yellow-900',
+    items: [
+      { tab: 'visits', label: 'إحصاءات الزيارات', glyph: <BarChart3 className="w-4 h-4" />, icon: 'bg-yellow-700', badge: 'bg-yellow-700' },
+      { tab: 'ads', label: 'إعلانات الواجهة', glyph: <Megaphone className="w-4 h-4" />, icon: 'bg-yellow-600', badge: 'bg-yellow-600' },
+    ],
+  },
+];
 
 /** «👁 12 · 🎧 5»: opens of the profile card and plays of the recitation (since counting started). */
 const StatBadges: React.FC<{ stat?: ProfileStat; hasRecitation?: boolean }> = ({ stat, hasRecitation }) => (
