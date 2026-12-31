@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import { ArrowRight, Check, Copy, HeartHandshake, Landmark, Wallet } from 'lucide-react';
+import { useSupport } from './SupportSettings';
+import { parseAmounts, paymentLink } from '../lib/support';
 import { SUPPORT } from '../config';
 import { t } from '../i18n';
 
 /** Optional support page: bank transfer and/or PayPal, as configured in src/config.ts. */
-export const SupportPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+export const SupportPage: React.FC<{ onBack: () => void; mosque: boolean }> = ({ onBack, mosque }) => {
   const [copied, setCopied] = useState('');
-  const { bank, paypalUrl } = SUPPORT;
+  const settings = useSupport();
+  const [group, setGroup] = useState(mosque);
+  const [value, choose] = useState('');
+  const paypalUrl = settings && paymentLink(settings, value);
+  const { bank } = SUPPORT;
 
   const copy = async (label: string, value: string) => {
     try {
@@ -44,7 +50,7 @@ export const SupportPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </p>
         </header>
 
-        {bank.iban && (
+        {settings?.enabled && bank.iban && (
           <div className="border border-slate-200 rounded-2xl p-5 space-y-3">
             <h2 className="font-black text-slate-900 flex items-center gap-2">
               <Landmark className="w-5 h-5 text-emerald-700" />
@@ -72,20 +78,38 @@ export const SupportPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </div>
         )}
 
-        {paypalUrl && (
+        <p className="text-sm leading-7 text-slate-700">{t('أئمة مبادرة فردية. يمكنك دعمها بمشاركة الموقع مع الأئمة ومسؤولي المساجد. لا يترتب على أي اتفاق رسوم أو أولوية للداعمين.')}</p>
+        {!settings?.enabled ? <p className="bg-slate-50 p-4 rounded-xl text-sm text-slate-600">{t('الدعم المالي غير متاح حالياً')}</p> : (
           <div className="border border-slate-200 rounded-2xl p-5 space-y-3">
             <h2 className="font-black text-slate-900 flex items-center gap-2">
               <Wallet className="w-5 h-5 text-sky-700" />
               PayPal
             </h2>
-            <a
+            <div className="flex flex-wrap gap-2">
+              {[false, true].map(g => <button key={String(g)} aria-pressed={group === g}
+                onClick={() => { setGroup(g); choose(''); }}
+                className="rounded-full px-4 py-2 text-sm border aria-pressed:bg-emerald-800 aria-pressed:text-white">
+                {g ? t('مبالغ المساجد باليورو') : t('مبالغ الأفراد باليورو')}
+              </button>)}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="ltr">
+              {parseAmounts(group ? settings.mosques : settings.people).map(n =>
+                <button key={n} aria-pressed={String(n) === value} onClick={() => choose(String(n))}
+                  className="rounded-xl border py-3 font-bold aria-pressed:bg-sky-100 aria-pressed:border-sky-700">{n} €</button>)}
+            </div>
+            <label className="block text-sm">{t('المبلغ باليورو (1–9999)')}
+              <input dir="ltr" inputMode="numeric" maxLength={4} value={value}
+                onChange={e => choose(e.target.value)} aria-invalid={!!value && !paypalUrl}
+                className="w-full border rounded-xl p-3 mt-2" />
+            </label>
+            {paypalUrl ? <a
               href={paypalUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 bg-[#0070ba] hover:bg-[#005ea6] text-white font-black px-6 py-3 rounded-xl text-sm"
             >
-              {t('الدعم عبر PayPal')}
-            </a>
+              {t('الدعم عبر PayPal')} <bdi>{value} €</bdi>
+            </a> : <button disabled className="rounded-xl bg-slate-200 px-6 py-3">{t('الدعم عبر PayPal')}</button>}
           </div>
         )}
       </div>
