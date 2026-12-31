@@ -680,6 +680,15 @@ service cloud.firestore {
       allow create, update: if isAdmin() && validAnnouncement(incoming());
       allow delete: if isAdmin();
     }
+    match /siteSettings/support {
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['enabled', 'handle', 'people', 'mosques'])
+        && incoming().enabled is bool
+        && (incoming().handle.matches('[a-zA-Z0-9]{1,20}') || (!incoming().enabled && incoming().handle == ''))
+        && incoming().people is string && incoming().people.size() <= 40
+        && incoming().mosques is string && incoming().mosques.size() <= 40;
+    }
+
     match /siteSettings/{id} {
       allow read: if true;
       allow write: if isAdmin() && id == 'home'

@@ -25,7 +25,7 @@ interface MosquePortalProps {
   onOpenImamAdd: () => void;
   onEditMosque: (mosque: MosqueJob) => void;
   onDeleteMosque: (mosque: MosqueJob) => void;
-  onToggleMosqueActive: (mosque: MosqueJob) => void;
+  onToggleMosqueActive: (mosque: MosqueJob) => Promise<boolean>;
   onViewImamFull: (imam: ImamProfile) => void;
   onScheduleInterview: (app: Application) => void;
   onSetApplicationStatus: (app: Application, status: ApplicationStatus) => void;
@@ -77,6 +77,15 @@ export const MosquePortal: React.FC<MosquePortalProps> = ({
   tabRequest = 0,
 }) => {
   const isMosque = currentRole === 'mosque';
+  const [closing, setClosing] = useState(false);
+  const [found, setFound] = useState<string | null>(null);
+  async function closeFilled(m: MosqueJob) {
+    if (closing || !window.confirm(t('هل تريد إغلاق الإعلان بعد العثور على الإمام المناسب؟'))) return;
+    setClosing(true);
+    try {
+      if (await onToggleMosqueActive(m)) setFound(m.id);
+    } finally { setClosing(false); }
+  }
   const [activeTab, setActiveTab] = useState<Tab>(isMosque ? initialTab : 'browse');
 
   useEffect(() => {
@@ -481,12 +490,24 @@ export const MosquePortal: React.FC<MosquePortalProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex justify-end items-center gap-1.5">
+                  {isClosed && found === m.id && (
+                    <aside role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-950 text-sm space-y-3">
+                      <p>{t('بارك الله لكم في اختياركم. أُغلق الإعلان دون رسوم. يمكنكم دعم المنصة إن شئتم.')}</p>
+                      <a className="font-bold underline" href="#/support">{t('ادعم المنصة')}</a>
+                      <button className="mx-4" onClick={() => setFound(null)}>{t('شكراً، ربما لاحقاً')}</button>
+                    </aside>
+                  )}
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap justify-end items-center gap-1.5">
+                    {!isClosed && m.approvalStatus === 'approved' && (
+                      <button disabled={closing} onClick={() => closeFilled(m)} className="bg-emerald-800 text-white px-3 py-2 rounded-xl font-bold">
+                        {t('وجدنا الإمام المناسب')}
+                      </button>
+                    )}
                     <button onClick={() => onEditMosque(m)} className="bg-sky-600 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer">
                       {t('تعديل')}
                     </button>
                     <button
-                      onClick={() => onToggleMosqueActive(m)}
+                      disabled={closing} onClick={() => { setFound(null); void onToggleMosqueActive(m); }}
                       className={`font-black px-3.5 py-1.5 rounded-full text-xs cursor-pointer ${
                         isClosed ? 'bg-gradient-to-l from-brass-300 to-brass-500 text-ink shadow' : 'bg-white border border-slate-300 text-slate-700'
                       }`}

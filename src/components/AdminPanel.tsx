@@ -1,3 +1,4 @@
+import { SupportAdmin } from './SupportSettings';
 import React, { useState } from 'react';
 import { MosqueIcon } from './MosqueIcon';
 import { Application, AvailabilityState, FeedbackItem, ImamProfile, MosqueJob, ReportItem } from '../types';
@@ -728,6 +729,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {activeTab === 'testimonials' && <TestimonialsAdmin onToast={onToast} />}
 
       {/* TAB 7: HOME BANNER ANNOUNCEMENTS (admins only) */}
+      {activeTab === 'ads' && <SupportAdmin />}
       {activeTab === 'ads' && <AnnouncementsAdmin onDone={(m) => onToast(m)} onError={(m) => onToast(m, 'error')} />}
 
       {activeTab === 'inbox' && <InboxCenter currentRole="admin" {...inbox} composeRequest={composeRequest} onComposeOpened={() => setComposeRequest(null)} />}

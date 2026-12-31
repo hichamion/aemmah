@@ -112,7 +112,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           {/* Zone 2: Clean Single-Line Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-bold text-slate-300">
+          <nav className="hidden lg:flex items-center gap-3 text-sm font-bold text-slate-300">
             <button
               onClick={() => setCurrentView('home')}
               className={`py-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2 ${
@@ -161,6 +161,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
+            <button onClick={() => setCurrentView('support')} className="text-amber-300 hover:text-white whitespace-nowrap cursor-pointer">{t('ادعم المنصة')}</button>
             {showStats && (
             <button
               onClick={() => setCurrentView('dashboard')}
@@ -457,6 +458,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>{t('المجتمع — ملتقى الأئمة')}</span>
             </button>
 
+            <button onClick={() => { setCurrentView('support'); setMobileMenuOpen(false); }} className="w-full text-start px-4 py-3 rounded-xl text-emerald-800 font-bold">{t('ادعم المنصة')}</button>
             <button
               onClick={() => { setCurrentView('guide'); setMobileMenuOpen(false); }}
               className={`w-full text-right px-4 py-3 rounded-xl flex items-center gap-2 ${
