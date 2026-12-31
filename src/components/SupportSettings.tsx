@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { t } from '../i18n';
-import { defaults, Settings, validSettings } from '../lib/support';
+import { defaults, normalizeSettings, Settings, validSettings } from '../lib/support';
 
 const ref = doc(db, 'siteSettings', 'support');
 
@@ -25,10 +25,12 @@ export function SupportAdmin() {
     report('');
     edit({ ...s, ...patch });
   }
+  const normalized = normalizeSettings(s);
   async function save() {
+    if (!validSettings(normalized)) return;
     setBusy(true);
     try {
-      await setDoc(ref, s);
+      await setDoc(ref, normalized);
       edit(null);
       report('تم حفظ إعدادات الدعم');
     } catch {
@@ -45,8 +47,8 @@ export function SupportAdmin() {
             maxLength={key === 'handle' ? 20 : 40} onChange={e => change({[key]: e.target.value})} />
         </label>)}
       <label><input type="checkbox" checked={s.enabled} onChange={e => change({enabled:e.target.checked})} /> {t('تفعيل الدفع عبر PayPal')}</label>
-      {!validSettings(s) && <p role="alert">{t('تحقق من اسم PayPal.Me وأدخل حتى 6 مبالغ صحيحة بين 1 و9999 مفصولة بفواصل.')}</p>}
-      <button type="button" className="bg-emerald-800 text-white rounded-xl py-2 disabled:opacity-50" disabled={!draft || !validSettings(s)} onClick={save}>{t('حفظ إعدادات الدعم')}</button>
+      {!validSettings(normalized) && <p role="alert">{t('تحقق من اسم PayPal.Me وأدخل حتى 6 مبالغ صحيحة بين 1 و9999 مفصولة بفواصل.')}</p>}
+      <button type="button" className="bg-emerald-800 text-white rounded-xl py-2 disabled:opacity-50" disabled={!draft || !validSettings(normalized)} onClick={save}>{t('حفظ إعدادات الدعم')}</button>
     </fieldset>
     <p role="status">{status ? t(status) : !saved ? t('بانتظار الاتصال بالخادم') : ''}</p>
   </details>;

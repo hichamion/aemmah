@@ -1,3 +1,5 @@
+import { db } from '../firebase';
+import { claimSupportPrompt } from '../lib/support';
 import React, { useEffect, useState } from 'react';
 import { ImamProfile, MosqueJob, Application, UserRole, ApplicationStatus } from '../types';
 import { expandCountries, formatDate, getSafeImamAvatar, isKhateeb, residenceCountry } from '../utils/helpers';
@@ -77,16 +79,22 @@ export const MosquePortal: React.FC<MosquePortalProps> = ({
   tabRequest = 0,
 }) => {
   const isMosque = currentRole === 'mosque';
+  const actionStyle = 'flex items-center justify-center text-center rounded-xl border border-emerald-800 bg-white text-emerald-900 px-3 py-3 font-bold cursor-pointer';
   const [closing, setClosing] = useState(false);
   const [found, setFound] = useState<string | null>(null);
   async function closeFilled(m: MosqueJob) {
     if (closing || !window.confirm(t('هل تريد إغلاق الإعلان بعد العثور على الإمام المناسب؟'))) return;
     setClosing(true);
     try {
-      if (await onToggleMosqueActive(m)) setFound(m.id);
+      if (!await onToggleMosqueActive(m)) return;
+      const show = await claimSupportPrompt(db, m.ownerUid).catch(() => false);
+      if (show) setFound(m.id);
     } finally { setClosing(false); }
   }
   const [activeTab, setActiveTab] = useState<Tab>(isMosque ? initialTab : 'browse');
+  useEffect(() => {
+    if (activeTab !== 'manage_mosques' && found) setFound(null);
+  }, [activeTab, found]);
 
   useEffect(() => {
     setActiveTab(isMosque ? initialTab : 'browse');
@@ -492,9 +500,11 @@ export const MosquePortal: React.FC<MosquePortalProps> = ({
 
                   {isClosed && found === m.id && (
                     <aside role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-950 text-sm space-y-3">
-                      <p>{t('بارك الله لكم في اختياركم. أُغلق الإعلان دون رسوم. يمكنكم دعم المنصة إن شئتم.')}</p>
-                      <a className="font-bold underline" href="#/support">{t('ادعم المنصة')}</a>
-                      <button className="mx-4" onClick={() => setFound(null)}>{t('شكراً، ربما لاحقاً')}</button>
+                      <p>{t('بارك الله لكم في اختياركم. أُغلق الإعلان دون رسوم. الدعم اختياري ولا يمنح أي مزايا إضافية.')}</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <a className={actionStyle} onClick={() => setFound(null)} href="#/support">{t('دعم اختياري للمنصة')}</a>
+                        <button className={actionStyle} onClick={() => setFound(null)}>{t('شكرًا، ربما لاحقًا')}</button>
+                      </div>
                     </aside>
                   )}
                   <div className="pt-3 border-t border-slate-100 flex flex-wrap justify-end items-center gap-1.5">

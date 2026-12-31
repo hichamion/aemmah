@@ -3,8 +3,7 @@ rules_version = '2';
 // Mihrab — Firestore security rules.
 //
 // Principles:
-//  * Admin rights come ONLY from a document admins/{uid} that you create manually
-//    in the Firebase console. No e-mail addresses are hard-coded.
+//  * Admins are identified by isAdmin() below.
 //  * Users can never change their own role, verification or approval status.
 //  * Imam contact details are readable only by the owner, admins and VERIFIED mosques
 //    (a mosque account becomes verified when an admin approves one of its mosques).
@@ -63,6 +62,8 @@ service cloud.firestore {
             && !changedKeys().hasAny(['uid', 'role', 'createdAt'])
             && (!changedKeys().hasAny(['verified']) || incoming().verified == false)
             && nonEmpty(incoming().displayName, 120)
+            && (!changedKeys().hasAny(['supportPromptShown'])
+                || (resource.data.role == 'mosque' && incoming().supportPromptShown == true))
             // «Delete my account» (restorable for a week): a date and what to show again on restore.
             && str(incoming().get('deletionRequestedAt', ''), 40)
             && (incoming().get('deletionRestore', null) == null || incoming().deletionRestore is map)
@@ -680,13 +681,18 @@ service cloud.firestore {
       allow create, update: if isAdmin() && validAnnouncement(incoming());
       allow delete: if isAdmin();
     }
+    // Canonical storage: 1–6 comma-separated whole euro amounts (1–9999).
+    function validSupportAmounts(value) {
+      return value is string && value.size() <= 29
+        && value.matches('[1-9][0-9]{0,3}(,[1-9][0-9]{0,3}){0,5}');
+    }
     match /siteSettings/support {
       allow create, update: if isAdmin()
         && incoming().keys().hasOnly(['enabled', 'handle', 'people', 'mosques'])
-        && incoming().enabled is bool
+        && incoming().enabled is bool && incoming().handle is string
         && (incoming().handle.matches('[a-zA-Z0-9]{1,20}') || (!incoming().enabled && incoming().handle == ''))
-        && incoming().people is string && incoming().people.size() <= 40
-        && incoming().mosques is string && incoming().mosques.size() <= 40;
+        && validSupportAmounts(incoming().people)
+        && validSupportAmounts(incoming().mosques);
     }
 
     match /siteSettings/{id} {

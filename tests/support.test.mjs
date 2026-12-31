@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaults, paymentLink, parseAmounts, validSettings } from '../src/lib/support.ts';
+import { defaults, normalizeSettings, paymentLink, parseAmounts, validSettings } from '../src/lib/support.ts';
 
 test('payment disabled by default and without a valid handle', () => {
   for (const handle of ['', 'Example', 'evil.com', 'abc?x', 'abc/1']) {
@@ -16,4 +16,10 @@ test('editable euro amounts and custom amount', () => {
     assert.equal(paymentLink(settings, value), '');
     assert.equal(validSettings({...settings, people:value}), false);
   }
+});
+test('canonical settings and no preselected amount', () => {
+  const s = normalizeSettings({...defaults, enabled:true,handle:'Example',mosques:' 50، 100, 100,250 '});
+  assert.equal(s.mosques,'50,100,250');
+  assert.equal(paymentLink(s,''),'');
+  assert.equal(validSettings({...s,people:'1,2,3,4,5,6,7'}),false);
 });

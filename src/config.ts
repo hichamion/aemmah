@@ -27,8 +27,7 @@ export const SUPPORT = {
     iban: '',
     bic: '',
     bankName: '',
-    /** Suggested transfer reference, e.g. 'Spende Aemmah' */
-    reference: 'دعم منصة أئمة',
+    reference: 'دعم اختياري للمنصة',
   },
 };
 

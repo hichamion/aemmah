@@ -43,7 +43,7 @@ export const SupportPage: React.FC<{ onBack: () => void; mosque: boolean }> = ({
         <header className="space-y-2">
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 font-amiri flex items-center gap-2">
             <HeartHandshake className="w-7 h-7 text-emerald-700" />
-            {t('ادعم منصة أئمة')}
+            {t('دعم اختياري للمنصة')}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
             {t('المنصة مجانية للأئمة والمساجد. الدعم اختياري تماماً، ويساعد على تغطية تكاليف التشغيل والتطوير. جزاكم الله خيراً.')}
@@ -78,7 +78,7 @@ export const SupportPage: React.FC<{ onBack: () => void; mosque: boolean }> = ({
           </div>
         )}
 
-        <p className="text-sm leading-7 text-slate-700">{t('أئمة مبادرة فردية. يمكنك دعمها بمشاركة الموقع مع الأئمة ومسؤولي المساجد. لا يترتب على أي اتفاق رسوم أو أولوية للداعمين.')}</p>
+        <p className="text-sm leading-7 text-slate-700">{t('أئمة مبادرة فردية. يمكنك دعمها بمشاركة الموقع مع الأئمة ومسؤولي المساجد. لا تترتب على الاتفاق أي رسوم. الدعم لا يمنح أي مزايا إضافية.')}</p>
         {!settings?.enabled ? <p className="bg-slate-50 p-4 rounded-xl text-sm text-slate-600">{t('الدعم المالي غير متاح حالياً')}</p> : (
           <div className="border border-slate-200 rounded-2xl p-5 space-y-3">
             <h2 className="font-black text-slate-900 flex items-center gap-2">

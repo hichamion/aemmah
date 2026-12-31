@@ -102,7 +102,7 @@ export const Footer: React.FC<FooterProps> = ({
               <li><button onClick={onOpenGuide} className={linkClass}>{t('دليل الاستعمال')}</button></li>
               <li><button onClick={onOpenContact} className={linkClass}>{t('راسل الإدارة / أرسل اقتراحاً')}</button></li>
               {onOpenSupport && (
-                <li><button onClick={onOpenSupport} className={linkClass}>{t('ادعم المنصة')}</button></li>
+                <li><button onClick={onOpenSupport} className={linkClass}>{t('دعم اختياري للمنصة')}</button></li>
               )}
               <li><button onClick={onOpenPrivacy} className={linkClass}>{t('سياسة الخصوصية')}</button></li>
               <li><button onClick={onOpenTerms} className={linkClass}>{t('شروط الاستخدام')}</button></li>

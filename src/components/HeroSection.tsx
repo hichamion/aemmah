@@ -199,7 +199,7 @@ export const HeroSection: React.FC<HeroSectionProps> = (props) => {
     { key: 'contact', label: t('راسل الإدارة'), icon: <Mail />, onClick: onOpenContact },
     { key: 'about', label: t('من نحن'), icon: <Info />, onClick: onOpenAbout },
     { key: 'testimonials', label: t('ماذا قالوا عنا'), icon: <MessageSquareQuote />, onClick: onOpenTestimonials },
-    ...(onOpenSupport ? [{ key: 'support', label: t('ادعم المنصة'), icon: <HandHeart />, onClick: onOpenSupport }] : []),
+    ...(onOpenSupport ? [{ key: 'support', label: t('دعم اختياري للمنصة'), icon: <HandHeart />, onClick: onOpenSupport }] : []),
   ];
 
   return (

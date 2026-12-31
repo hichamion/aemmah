@@ -4,13 +4,13 @@
 export type Entry = Partial<Record<'en' | 'fr' | 'de' | 'tr', string>>;
 
 export const DICT: Record<string, Entry> = {
- "شكراً، ربما لاحقاً": {"en": "Maybe later, thanks", "fr": "Merci, peut-être plus tard", "de": "Danke, vielleicht später", "tr": "Teşekkürler, belki sonra"},
- "بارك الله لكم في اختياركم. أُغلق الإعلان دون رسوم. يمكنكم دعم المنصة إن شئتم.": {"en": "May Allah bless your choice. The listing is closed free of charge. Support is optional.", "fr": "Qu’Allah bénisse votre choix. L’annonce a été clôturée sans frais. Votre soutien est facultatif.", "de": "Möge Allah Ihre Wahl segnen. Die Anzeige wurde kostenfrei geschlossen. Unterstützung ist freiwillig.", "tr": "Allah seçiminizi hayırlı kılsın. İlan ücretsiz kapatıldı. Dilerseniz platformu destekleyebilirsiniz."},
+ "شكرًا، ربما لاحقًا": {"en": "Maybe later, thanks", "fr": "Merci, peut-être plus tard", "de": "Danke, vielleicht später", "tr": "Teşekkürler, belki sonra"},
+ "بارك الله لكم في اختياركم. أُغلق الإعلان دون رسوم. الدعم اختياري ولا يمنح أي مزايا إضافية.": {"en": "May Allah bless your choice. The listing is closed free of charge. Support is optional and gives no extra benefits.", "fr": "Qu’Allah bénisse votre choix. L’annonce a été clôturée sans frais. Le soutien est facultatif et ne donne aucun avantage supplémentaire.", "de": "Möge Allah Ihre Wahl segnen. Die Anzeige wurde kostenfrei geschlossen. Unterstützung ist freiwillig und gewährt keine zusätzlichen Vorteile.", "tr": "Allah seçiminizi hayırlı kılsın. İlan ücretsiz kapatıldı. Destek isteğe bağlıdır ve ek ayrıcalık sağlamaz."},
  "وجدنا الإمام المناسب": {"en": "We found an imam", "fr": "Nous avons trouvé un imam", "de": "Wir haben einen Imam gefunden", "tr": "Uygun imamı bulduk"},
  "هل تريد إغلاق الإعلان بعد العثور على الإمام المناسب؟": {"en": "Close the listing now that you have found an imam?", "fr": "Fermer l’annonce maintenant que vous avez trouvé un imam ?", "de": "Sie haben einen Imam gefunden. Anzeige schließen?", "tr": "İmam bulduğunuza göre ilanı kapatmak istiyor musunuz?"},
  "المبلغ باليورو (1–9999)": {"en": "Amount in euros (1–9999)", "fr": "Montant en euros (1–9999)", "de": "Betrag in Euro (1–9999)", "tr": "Avro cinsinden tutar (1–9999)"},
  "الدعم المالي غير متاح حالياً": {"en": "Financial contributions are currently unavailable", "fr": "Les contributions financières sont indisponibles pour le moment", "de": "Finanzielle Unterstützung ist derzeit nicht möglich", "tr": "Şu anda maddi destek kabul edilmiyor"},
- "أئمة مبادرة فردية. يمكنك دعمها بمشاركة الموقع مع الأئمة ومسؤولي المساجد. لا يترتب على أي اتفاق رسوم أو أولوية للداعمين.": {"en": "Aemmah is an individual initiative. Share it with imams and mosque leaders. Agreements are free and supporters receive no priority.", "fr": "Aemmah est une initiative individuelle. Partagez le site avec les imams et les responsables de mosquées. Aucun accord n’entraîne de frais et les contributeurs ne sont pas prioritaires.", "de": "Aemmah ist eine private Initiative. Teilen Sie die Seite mit Imamen und Moscheevorständen. Vereinbarungen sind kostenfrei. Unterstützer werden nicht bevorzugt.", "tr": "Aemmah bireysel bir girişimdir. Siteyi imamlarla ve cami yöneticileriyle paylaşabilirsiniz. Anlaşmalar ücretsizdir ve destekçilere öncelik verilmez."},
+ "أئمة مبادرة فردية. يمكنك دعمها بمشاركة الموقع مع الأئمة ومسؤولي المساجد. لا تترتب على الاتفاق أي رسوم. الدعم لا يمنح أي مزايا إضافية.": {"en": "Aemmah is an individual initiative. Share it with imams and mosque leaders. Agreements are free and supporters receive no extra benefits.", "fr": "Aemmah est une initiative individuelle. Partagez le site avec les imams et les responsables de mosquées. Aucun accord n’entraîne de frais et le soutien ne donne aucun avantage supplémentaire.", "de": "Aemmah ist eine private Initiative. Teilen Sie die Seite mit Imamen und Moscheevorständen. Vereinbarungen sind kostenfrei. Unterstützung gewährt keine zusätzlichen Vorteile.", "tr": "Aemmah bireysel bir girişimdir. Siteyi imamlarla ve cami yöneticileriyle paylaşabilirsiniz. Anlaşmalar ücretsizdir ve destek ek ayrıcalık sağlamaz."},
  "بانتظار الاتصال بالخادم": {"en": "Waiting for the server", "fr": "En attente du serveur", "de": "Warten auf den Server", "tr": "Sunucu bekleniyor"},
  "تعذر حفظ إعدادات الدعم": {"en": "Could not save settings", "fr": "Échec de l’enregistrement", "de": "Speichern fehlgeschlagen", "tr": "Ayarlar kaydedilemedi"},
  "تم حفظ إعدادات الدعم": {"en": "Settings saved", "fr": "Paramètres enregistrés", "de": "Einstellungen gespeichert", "tr": "Ayarlar kaydedildi"},
@@ -99,12 +99,7 @@ export const DICT: Record<string, Entry> = {
   "de": "Kontakt / Vorschlag senden",
   "tr": "Bize yazın / öneri gönderin"
  },
- "ادعم المنصة": {
-  "en": "Support us",
-  "fr": "Nous soutenir",
-  "de": "Unterstützen",
-  "tr": "Bize destek olun"
- },
+ "دعم اختياري للمنصة": {"en": "Optional platform support", "fr": "Soutien facultatif à la plateforme", "de": "Freiwillige Unterstützung der Plattform", "tr": "Platforma isteğe bağlı destek"},
  "سياسة الخصوصية": {
   "en": "Privacy policy",
   "fr": "Politique de confidentialité",
@@ -5571,12 +5566,7 @@ export const DICT: Record<string, Entry> = {
   "de": "Team kontaktieren | Aemmah",
   "tr": "Yönetime yazın | Aemmah"
  },
- "ادعم المنصة | منصة أئمة": {
-  "en": "Support the platform | Aemmah",
-  "fr": "Soutenir la plateforme | Aemmah",
-  "de": "Plattform unterstützen | Aemmah",
-  "tr": "Platformu destekleyin | Aemmah"
- },
+ "دعم اختياري للمنصة | منصة أئمة": {"en": "Optional platform support | Aemmah", "fr": "Soutien facultatif à la plateforme | Aemmah", "de": "Freiwillige Unterstützung der Plattform | Aemmah", "tr": "Platforma isteğe bağlı destek | Aemmah"},
  "ملتقى الأئمة | منصة أئمة": {
   "en": "Imams' Forum | Aemmah",
   "fr": "Forum des imams | Aemmah",

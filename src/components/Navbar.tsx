@@ -161,7 +161,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            <button onClick={() => setCurrentView('support')} className="text-amber-300 hover:text-white whitespace-nowrap cursor-pointer">{t('ادعم المنصة')}</button>
+            <button onClick={() => setCurrentView('support')} className="text-amber-300 hover:text-white max-w-36 leading-tight cursor-pointer">{t('دعم اختياري للمنصة')}</button>
             {showStats && (
             <button
               onClick={() => setCurrentView('dashboard')}
@@ -458,7 +458,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>{t('المجتمع — ملتقى الأئمة')}</span>
             </button>
 
-            <button onClick={() => { setCurrentView('support'); setMobileMenuOpen(false); }} className="w-full text-start px-4 py-3 rounded-xl text-emerald-800 font-bold">{t('ادعم المنصة')}</button>
+            <button onClick={() => { setCurrentView('support'); setMobileMenuOpen(false); }} className="w-full text-start px-4 py-3 rounded-xl text-emerald-800 font-bold">{t('دعم اختياري للمنصة')}</button>
             <button
               onClick={() => { setCurrentView('guide'); setMobileMenuOpen(false); }}
               className={`w-full text-right px-4 py-3 rounded-xl flex items-center gap-2 ${
