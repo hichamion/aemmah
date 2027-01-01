@@ -100,6 +100,7 @@ async function main() {
   let deleted = 0;
   for (const path of existing.keys()) {
     if (!MANAGED.has(path.split('/')[0]) || wanted.has(path)) continue;
+    if (/^admins\/[^/]+\/./.test(path)) continue; // nothing the site writes: leave it
     writes.push({ delete: `${ROOT}/${path}` });
     deleted++;
   }
