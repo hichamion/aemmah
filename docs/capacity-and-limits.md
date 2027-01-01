@@ -37,7 +37,7 @@ The site has **not been load-tested** on Supabase.
 - **Not affected:** visit statistics (a database function) and the scripts (`db.select` reads in pages).
 - **Check** (SQL Editor): `select relname, n_live_tup from pg_stat_user_tables where schemaname = 'public' order by 2 desc;`
 - **Stop-gap:** Supabase dashboard → Project Settings → Data API → Max rows: 10000, then Save. It only moves the
-  limit, and it is a project setting: set it again if the project is recreated.
+  limit, and it is a project setting: set it again if the project is recreated. **Set to 10000 on 2027-01-01.**
 - **Lasting fix (for later):**
   1. Add a helper next to `must` (`src/lib/errors.ts`) that reads a query in pages with `.range(from, from + 999)`
      until a page is short. Every paged query needs a fixed order ending in a unique column, or rows can be skipped
@@ -70,6 +70,11 @@ The site has **not been load-tested** on Supabase.
   next billing cycle; support does not make exceptions.
 - **Action in code:** load the lists and photos in pages; make reloads rarer (`POLL_MS`, `MIN_RELOAD_MS` in
   `src/lib/live.ts`).
+- **Idea, not built (consider before Ramadan): read-only fallback on Cloudflare.** The Worker
+  `aemmah-public-counts` is no longer used by the site and only reads the frozen Firestore copy. To make it a
+  fallback: refresh it once a day from Supabase, keep the last good copy when Supabase refuses requests, and make the
+  site use that copy then. It would show the text lists only, up to a day old (including profiles removed since);
+  photos, recitations and saving would still fail.
 
 ### 4. Live updates: 200 connections at once
 - Used by signed-in users, and by visitors on a shared profile link or the support page.

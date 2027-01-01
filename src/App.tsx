@@ -177,7 +177,8 @@ export default function App() {
   const loadPrivatePages = currentView === 'imam' || currentView === 'mosque' || currentView === 'admin';
   const data = usePlatformData(uid, role, loadImams, loadMosques, loadPrivatePages, currentView === 'admin');
   const { imams, mosques, applications, messages, reports, feedback } = data;
-  const publicCounts = usePublicCatalogCounts(ready && !uid);
+  // Members need these too: the lists are only loaded on their own pages, so the home page counts come from here.
+  const publicCounts = usePublicCatalogCounts(ready && role !== 'admin');
 
   useEffect(() => {
     if (!ready || uid) return;
