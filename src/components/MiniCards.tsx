@@ -231,7 +231,7 @@ export const MosqueMiniCard: React.FC<MosqueMiniCardProps> = ({ mosque, contactB
 // name, title / job, country, riwaya, certificates, recitation sample, availability.
 // ---------------------------------------------------------------------------
 
-const availabilityShort = (imam: ImamProfile) =>
+export const availabilityShort = (imam: Pick<ImamProfile, 'availabilityState'>) =>
   imam.availabilityState === 'ramadan_only'
     ? { label: t('متاح لرمضان فقط'), cls: 'bg-amber-50 text-amber-900 border-amber-200' }
     : imam.availabilityState === 'busy_ramadan'

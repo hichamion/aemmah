@@ -55,6 +55,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { SiteBackdrop } from './components/SiteBackdrop';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { InstallGuide, isInstalled } from './components/InstallGuide';
+import { FallbackLists } from './components/FallbackLists';
 import { trackVisit } from './lib/visits';
 import { useNotifications } from './lib/community';
 import { scrollToTop } from './lib/scroll';
@@ -1021,7 +1022,9 @@ export default function App() {
             </div>
           }
         >
-        {(!ready || data.loading) && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials', 'news', 'guide'].includes(currentView) ? (
+        {(currentView === 'mosque' && data.imamsFailed) || (currentView === 'imam' && data.mosquesFailed) ? (
+          <FallbackLists kind={currentView === 'mosque' ? 'imams' : 'mosques'} />
+        ) : (!ready || data.loading) && !['home', 'privacy', 'terms', 'contact', 'support', 'community', 'about', 'testimonials', 'news', 'guide'].includes(currentView) ? (
           <div className="flex-1 flex items-center justify-center py-24 text-slate-500 text-sm gap-2">
             <Loader2 className="w-5 h-5 animate-spin" />
             <span>{t('جاري تحميل البيانات…')}</span>

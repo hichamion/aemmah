@@ -277,7 +277,7 @@ src/
 supabase/migrations/      جداول قاعدة البيانات وصلاحياتها (RLS) والحاويات
 supabase/functions/       دالة firebase-role
 scripts/                  الإجراءات المجدولة، والترحيل، والنسخ الاحتياطية
-firestore.rules           قواعد Firestore (مجمّدة: قراءة فقط، بعد الانتقال)
+firestore.rules           قواعد Firestore (مغلقة: لا قراءة ولا كتابة، بعد الانتقال)
 firebase.json             إعدادات النشر
 ```
 

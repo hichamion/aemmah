@@ -98,6 +98,9 @@ export interface PlatformData {
   reports: ReportItem[];
   feedback: FeedbackItem[];
   loading: boolean;
+  /** A list that could not be loaded at all: the site shows the read-only copy instead (lib/fallback). */
+  imamsFailed: boolean;
+  mosquesFailed: boolean;
   /** Which data failed to load and why (error code), e.g. { source: 'البلاغات', code: 'permission-denied' }. */
   error: { source: string; code: string } | null;
 }
@@ -150,6 +153,8 @@ export function usePlatformData(
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [error, setError] = useState<PlatformData['error']>(null);
   const sourceKey = `${uid ?? ''}:${role}`;
+  const [imamFailedKey, setImamFailedKey] = useState<string | null>(null);
+  const [mosqueFailedKey, setMosqueFailedKey] = useState<string | null>(null);
   const isAdmin = role === 'admin';
   const ownImam = !!uid && role === 'imam';
   const ownMosques = !!uid && role === 'mosque';
@@ -174,7 +179,13 @@ export function usePlatformData(
     };
     // Admins and the owner see changes at once; the public list is refreshed on return to the page.
     const watch: Watch[] = isAdmin ? [{ table: 'imams' }] : ownImam ? [{ table: 'imams', filter: `owner_uid=eq.${uid}` }] : [];
-    return subscribeLive(watch, load, (items) => setImamResult({ key: sourceKey, items }), reportError('الأئمة'), watch.length > 0);
+    return subscribeLive(watch, load, (items) => {
+      setImamFailedKey(null);
+      setImamResult({ key: sourceKey, items });
+    }, (err) => {
+      setImamFailedKey(sourceKey);
+      reportError('الأئمة')(err);
+    }, watch.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, role, sourceKey, loadImams, ownImam]);
 
@@ -190,7 +201,13 @@ export function usePlatformData(
       return fromRows<Row>(await must(q)).map(toMosque).sort(byDesc((m) => m.createdAt));
     };
     const watch: Watch[] = isAdmin ? [{ table: 'mosques' }] : ownMosques ? [{ table: 'mosques', filter: `owner_uid=eq.${uid}` }] : [];
-    return subscribeLive(watch, load, (items) => setMosqueResult({ key: sourceKey, items }), reportError('المساجد'), watch.length > 0);
+    return subscribeLive(watch, load, (items) => {
+      setMosqueFailedKey(null);
+      setMosqueResult({ key: sourceKey, items });
+    }, (err) => {
+      setMosqueFailedKey(sourceKey);
+      reportError('المساجد')(err);
+    }, watch.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, role, sourceKey, loadMosques, ownMosques]);
 
@@ -265,6 +282,8 @@ export function usePlatformData(
     reports,
     feedback,
     loading: (loadImams && imamResult?.key !== sourceKey) || (loadMosques && mosqueResult?.key !== sourceKey),
+    imamsFailed: loadImams && imamFailedKey === sourceKey && imamResult?.key !== sourceKey,
+    mosquesFailed: loadMosques && mosqueFailedKey === sourceKey && mosqueResult?.key !== sourceKey,
     error,
   };
 }

@@ -45,6 +45,9 @@ Nothing else is needed: the site was never switched; Supabase is only a copy.
 ## C. Push the branch to `main` (GitHub Pages deploys the new site in ~2 minutes)
 From here the site writes to Supabase, and Firestore stays frozen (read-only).
 
+> Since 2027-01-01 (after the switch) `firestore.rules` is **closed** (no reads, no writes). Going back to the old
+> site needs step 3, which publishes the rules as they were before the switch.
+
 **If the new site misbehaves (within the same day):**
 
 1. Only if people already wrote on the new site (messages, profiles…) and you want to keep that: copy Supabase

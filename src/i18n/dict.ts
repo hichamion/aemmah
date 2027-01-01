@@ -6597,12 +6597,6 @@ export const DICT: Record<string, Entry> = {
   "de": "Die Website wird auf GitHub Pages (GitHub, ein Unternehmen von Microsoft) gehostet; deren Server kann IP-Adressen zu Sicherheits- und Betriebszwecken protokollieren. Die Anmeldung erfolgt über Google Firebase Authentication (Google); Plattformdaten und Dateien werden bei Supabase (Supabase Inc., auf Servern in der Europäischen Union, Irland) gespeichert. Beide sind Auftragsverarbeiter in unserem Auftrag. Einige Daten können auf Grundlage genehmigter Standardvertragsklauseln außerhalb der Europäischen Union verarbeitet werden. Rezitationsvideos werden beim Öffnen eines Imam-Profils über YouTube angezeigt.",
   "tr": "Web sitesi GitHub Pages'te (Microsoft'a bağlı GitHub) barındırılır; sunucusu güvenlik ve işletim amacıyla IP adreslerini kaydedebilir. Giriş Google Firebase Authentication (Google) üzerinden yapılır; platform verileri ve dosyaları Supabase'de (Supabase Inc., Avrupa Birliği'nde, İrlanda'daki sunucularda) saklanır. Her ikisi de adımıza veri işleyendir. Bazı veriler onaylı standart sözleşme maddelerine göre Avrupa Birliği dışında işlenebilir. Kıraat videoları, imam profili açıldığında YouTube üzerinden gösterilir."
  },
- "تُخزَّن السجلات العامة مؤقتاً لدى Cloudflare لتسريع عرضها وتقليل قراءات قاعدة البيانات.": {
-  "en": "Public records are temporarily cached by Cloudflare to speed up display and reduce database reads.",
-  "fr": "Les données publiques sont temporairement mises en cache par Cloudflare pour accélérer leur affichage et réduire les lectures de la base.",
-  "de": "Öffentliche Daten werden bei Cloudflare vorübergehend zwischengespeichert, um die Anzeige zu beschleunigen und Datenbankzugriffe zu reduzieren.",
-  "tr": "Herkese açık kayıtlar, gösterimi hızlandırmak ve veritabanı okumalarını azaltmak için Cloudflare tarafından geçici olarak önbelleğe alınır."
- },
  "6. مدة الاحتفاظ": {
   "en": "6. Retention period",
   "fr": "6. Durée de conservation",
@@ -8936,5 +8930,35 @@ export const DICT: Record<string, Entry> = {
   "fr": "Dans n'importe quel pays européen",
   "de": "In jedem europäischen Land",
   "tr": "Herhangi bir Avrupa ülkesinde"
+ },
+ "تُخزَّن نسخة مؤقتة من السجلات العامة لدى Cloudflare لعرضها عند تعذر الوصول إلى قاعدة البيانات، وتُحدَّث يومياً ولا يُحتفظ بها أكثر من سبعة أيام.": {
+  "en": "A temporary copy of the public records is stored by Cloudflare to be shown when the database cannot be reached; it is refreshed daily and kept for no longer than seven days.",
+  "fr": "Une copie temporaire des données publiques est conservée par Cloudflare pour être affichée lorsque la base de données est inaccessible ; elle est actualisée chaque jour et conservée sept jours au maximum.",
+  "de": "Eine vorübergehende Kopie der öffentlichen Daten wird bei Cloudflare gespeichert und angezeigt, wenn die Datenbank nicht erreichbar ist; sie wird täglich erneuert und höchstens sieben Tage aufbewahrt.",
+  "tr": "Herkese açık kayıtların geçici bir kopyası, veritabanına ulaşılamadığında gösterilmek üzere Cloudflare tarafından saklanır; her gün yenilenir ve en fazla yedi gün tutulur."
+ },
+ "تعذر الوصول إلى قاعدة البيانات حالياً. هذه نسخة للقراءة فقط محفوظة بتاريخ {d}، دون صور ولا تلاوة ولا وسائل تواصل.": {
+  "en": "The database cannot be reached right now. This is a read-only copy saved on {d}, without photos, recitations or contact details.",
+  "fr": "La base de données est actuellement inaccessible. Voici une copie en lecture seule enregistrée le {d}, sans photos, récitations ni coordonnées.",
+  "de": "Die Datenbank ist derzeit nicht erreichbar. Dies ist eine schreibgeschützte Kopie vom {d}, ohne Fotos, Rezitationen und Kontaktdaten.",
+  "tr": "Veritabanına şu anda ulaşılamıyor. Bu, {d} tarihinde kaydedilmiş salt okunur bir kopyadır; fotoğraf, kıraat ve iletişim bilgisi içermez."
+ },
+ "تعذر الوصول إلى قاعدة البيانات حالياً. حاول مرة أخرى لاحقاً.": {
+  "en": "The database cannot be reached right now. Please try again later.",
+  "fr": "La base de données est actuellement inaccessible. Veuillez réessayer plus tard.",
+  "de": "Die Datenbank ist derzeit nicht erreichbar. Bitte versuchen Sie es später erneut.",
+  "tr": "Veritabanına şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin."
+ },
+ "إعادة المحاولة": {
+  "en": "Try again",
+  "fr": "Réessayer",
+  "de": "Erneut versuchen",
+  "tr": "Tekrar dene"
+ },
+ "قائمة الأئمة": {
+  "en": "Imams list",
+  "fr": "Liste des imams",
+  "de": "Liste der Imame",
+  "tr": "İmam listesi"
  }
 };

@@ -14,7 +14,7 @@ const OPERATOR = {
   address: '[العنوان البريدي الكامل]',
 };
 
-const LAST_UPDATED = '2026-12-12';
+const LAST_UPDATED = '2027-01-01';
 
 export const PrivacyPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [consent, setConsent] = useState(getStatsConsent);
@@ -83,6 +83,7 @@ export const PrivacyPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <h2 className="font-black text-slate-900">{t('5. مزودو الخدمة')}</h2>
           <p>
             {t('تُستضاف صفحات الموقع على GitHub Pages (شركة GitHub التابعة لـ Microsoft)، وقد يسجّل خادمها عنوان IP لأغراض الأمان والتشغيل. ويتم تسجيل الدخول عبر Google Firebase Authentication (شركة Google)، وتُحفظ بيانات المنصة وملفاتها لدى Supabase (شركة Supabase Inc.، على خوادم في الاتحاد الأوروبي، أيرلندا)، وكلاهما معالج بيانات نيابة عنا. قد تُعالَج بعض البيانات خارج الاتحاد الأوروبي وفق البنود التعاقدية القياسية المعتمدة. تُعرض مقاطع التلاوة عبر YouTube عند فتح ملف الإمام.')}
+            {' '}{t('تُخزَّن نسخة مؤقتة من السجلات العامة لدى Cloudflare لعرضها عند تعذر الوصول إلى قاعدة البيانات، وتُحدَّث يومياً ولا يُحتفظ بها أكثر من سبعة أيام.')}
           </p>
         </section>
 

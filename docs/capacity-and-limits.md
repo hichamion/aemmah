@@ -70,11 +70,8 @@ The site has **not been load-tested** on Supabase.
   next billing cycle; support does not make exceptions.
 - **Action in code:** load the lists and photos in pages; make reloads rarer (`POLL_MS`, `MIN_RELOAD_MS` in
   `src/lib/live.ts`).
-- **Idea, not built (consider before Ramadan): read-only fallback on Cloudflare.** The Worker
-  `aemmah-public-counts` is no longer used by the site and only reads the frozen Firestore copy. To make it a
-  fallback: refresh it once a day from Supabase, keep the last good copy when Supabase refuses requests, and make the
-  site use that copy then. It would show the text lists only, up to a day old (including profiles removed since);
-  photos, recitations and saving would still fail.
+- **Read-only fallback (built):** when a list cannot be loaded, the site shows a plain text copy of the approved imams
+  and mosque ads with a notice (`src/components/FallbackLists.tsx`). See «Fallback copy» below.
 
 ### 4. Live updates: 200 connections at once
 - Used by signed-in users, and by visitors on a shared profile link or the support page.
@@ -100,10 +97,24 @@ The site has **not been load-tested** on Supabase.
 - 500,000 Edge Function calls and 50,000 monthly active users: not a realistic risk at this size.
 - **No automatic backups** on the free plan (`open-issues.md`).
 
+## Fallback copy on Cloudflare
+
+The Worker `aemmah-public-counts` (`cloudflare/public-counts`) copies the public lists from Supabase once a day
+(03:17 UTC) and keeps the last good copy while Supabase refuses requests. After **7 days** without a successful copy
+it serves nothing. Photos, recitations, contacts, shared profile links and saving do not work from it, and a profile
+hidden or deleted since the last copy still appears in it.
+
+- **Check:** `curl -s https://aemmah-public-counts.aemmah-platform.workers.dev/v1/fallback | head -c 100` shows
+  `generatedAt` (milliseconds since 1970). The health check does not watch it.
+- **Deploy** (not part of the site's deployment): `cd cloudflare/public-counts && npx wrangler deploy`.
+- **Delete the copy** (for example after an urgent removal request; the next daily run makes a new one):
+  `cd cloudflare/public-counts && npx wrangler kv key delete public-fallback-v1 --binding PUBLIC_COUNTS --remote`
+
 ## When something breaks during a spike
 
 | What you see | Look at | Do |
 |---|---|---|
+| The site shows «read-only copy» | Supabase status and Usage | The causes below; the copy ends after 7 days |
 | Errors with HTTP 402, uploads or downloads fail | Supabase → Usage | Upgrade to Pro (limit 3) |
 | Everything fails, project shown as paused | Supabase dashboard | Restore, or upgrade if it was a usage restriction |
 | Slow or time-outs | Supabase → Reports, Logs | Limit 6 |
