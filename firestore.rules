@@ -252,6 +252,14 @@ service cloud.firestore {
     }
 
     // ---------- reports ----------
+    // Log of the changes imams and mosques make to their own profiles. The owner writes an entry with its own
+    // edit; only admins read it, mark it reviewed, undo it, or delete it.
+    match /profileEdits/{editId} {
+      /* frozen: create */
+      allow read: if isAdmin();
+      /* frozen: update */
+    }
+
     match /reports/{reportId} {
       allow read: if isAdmin();
       /* frozen: create */
@@ -452,6 +460,10 @@ service cloud.firestore {
       /* frozen: create, update */
       /* frozen: delete */
     }
+    match /siteSettings/support {
+      /* frozen: create, update */
+    }
+
     match /siteSettings/{id} {
       allow read: if true;
       /* frozen: write */

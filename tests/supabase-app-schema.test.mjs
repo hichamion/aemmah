@@ -44,7 +44,7 @@ test.before(async () => {
   // Stand-ins for what Supabase provides (the API's login role, the storage table).
   await db.exec('create role authenticator; create schema storage; create table storage.objects (bucket_id text, metadata jsonb);');
   for (const f of ['20261215110000_public_catalog.sql', '20261217100000_app_schema.sql', '20261217100200_firestore_import.sql',
-    '20261217100300_operations.sql', '20261217120000_pre_request_for_all_roles.sql', '20261217140000_review_fixes.sql']) {
+    '20261217100300_operations.sql', '20261217120000_pre_request_for_all_roles.sql', '20261217140000_review_fixes.sql', '20270101100000_profile_edits_and_support.sql']) {
     await db.exec(await readFile(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8'));
   }
   const { imamA, imamB, mosqueM, mosqueN, admin } = people;
@@ -500,4 +500,77 @@ test('review fixes: votes cannot move, purge deletes only own files, contacts of
   await db.query("insert into public.users (uid, display_name, role) values ('imamD000000000000000000010', 'D', 'imam')");
   await db.query("insert into public.imams (id, owner_uid, name, approval_status) values ('imamD000000000000000000010', 'imamD000000000000000000010', 'D', 'approved')");
   assert.equal(await as({ uid: 'imamD000000000000000000010' }, () => count("select count(*) n from public.mosque_contacts where mosque_id = 'mosqueAdM'")), 0);
+});
+
+test('profile edit log: written by the database for the owner\'s changes; admins review and undo', async () => {
+  const uid = 'imamE000000000000000000011';
+  const imam = { uid };
+  await db.query("insert into public.users (uid, display_name, role) values ($1, 'E', 'imam')", [uid]);
+  await db.query("insert into public.imams (id, owner_uid, name, approval_status, cv_text) values ($1, $1, 'Imam E', 'approved', 'old')", [uid]);
+  const edits = () => q('select * from public.profile_edits where target_id = $1 order by at, id', [uid]);
+  assert.equal((await edits()).length, 0, 'the service role is not logged');
+
+  await as(imam, () => q("select public.save_imam($1, $2::jsonb, '{}'::jsonb, false)", [uid, JSON.stringify({ cv_text: 'new', name: 'Imam E' })]));
+  let [edit, ...more] = await edits();
+  assert.equal(more.length, 0);
+  assert.deepEqual(edit.changes, { cvText: { before: 'old', after: 'new', had: true } });
+  assert.deepEqual([edit.target_type, edit.target_name, edit.owner_uid, edit.editor_uid, edit.photo_changed], ['imam', 'Imam E', uid, uid, false]);
+
+  await as(imam, () => db.query("update public.imams set availability_state = availability_state where id = $1", [uid]));
+  await as(people.admin, () => db.query("update public.imams set cv_text = 'by admin' where id = $1", [uid]));
+  assert.equal((await edits()).length, 1, 'no change and admin changes are not logged');
+
+  // The log is the admins' only, and nobody writes it by hand.
+  await as(imam, async () => {
+    assert.equal(await count('select count(*) n from public.profile_edits'), 0);
+    await denied(db.query("insert into public.profile_edits (target_type, target_id, owner_uid, editor_uid) values ('imam', $1, $1, $1)", [uid]));
+    await denied(q('select public.revert_profile_edit($1)', [edit.id]));
+  });
+  await as(null, () => denied(db.query('select * from public.profile_edits')));
+  await as(people.admin, async () => {
+    await denied(db.query("update public.profile_edits set changes = '{}' where id = $1", [edit.id]));
+    await q('select public.revert_profile_edit($1)', [edit.id]);
+    await assert.rejects(q('select public.revert_profile_edit($1)', [edit.id]), /already undone/);
+  });
+  assert.equal((await q('select cv_text from public.imams where id = $1', [uid]))[0].cv_text, 'old');
+  [edit] = await edits();
+  assert.ok(edit.reverted_at && edit.reviewed_at);
+  assert.equal(edit.reviewed_by, people.admin.uid);
+  assert.equal((await edits()).length, 1, 'undoing is not an edit of the owner');
+
+  // A photo change is flagged; a field that was empty becomes empty again.
+  await as(imam, () => db.query("update public.imams set photo_path = $2, available_after_date = '2027-03-01' where id = $1", [uid, `${uid}/p.jpg`]));
+  const second = (await edits()).find((e) => !e.reverted_at);
+  assert.equal(second.photo_changed, true);
+  assert.deepEqual(Object.keys(second.changes), ['availableAfterDate']);
+  await as(people.admin, () => q('select public.revert_profile_edit($1)', [second.id]));
+  assert.equal((await q('select available_after_date d from public.imams where id = $1', [uid]))[0].d || '', '');
+
+  // Mosques are logged too; ownership and approval cannot be changed by undoing.
+  await as(people.mosqueM, () => db.query("update public.mosques set active_state = 'closed' where id = 'mosqueAdM'"));
+  const [m] = await q("select * from public.profile_edits where target_id = 'mosqueAdM'");
+  assert.deepEqual(m.changes, { activeState: { before: 'active', after: 'closed', had: true } });
+  assert.equal(m.target_name, 'Masjid M');
+  await as(people.admin, () => q('select public.revert_profile_edit($1)', [m.id]));
+  assert.equal((await q("select active_state from public.mosques where id = 'mosqueAdM'"))[0].active_state, 'active');
+
+  await as(imam, () => q('select public.delete_my_data()'));
+  assert.equal((await edits()).length, 0, 'deleting the account deletes its log');
+});
+
+test('support settings: public to read, only admins write, and only valid values', async () => {
+  const save = (handle, enabled = true, people_ = '5,10') => db.query(
+    "insert into public.site_settings (id, enabled, handle, people, mosques) values ('support', $1, $2, $3, '50') on conflict (id) do update set enabled = excluded.enabled, handle = excluded.handle, people = excluded.people, mosques = excluded.mosques returning id",
+    [enabled, handle, people_]);
+  await as(people.imamB, () => denied(save('evil')));
+  await as(people.admin, async () => {
+    await save('Aemmah');
+    await save('', false);
+    await denied(save(''));
+    await denied(save('not a handle'));
+    await denied(save('ok', true, '1'.repeat(41)));
+    await denied(db.query("insert into public.site_settings (id) values ('support2')"));
+    await save('Aemmah');
+  });
+  assert.equal(await as(null, async () => (await q("select handle from public.site_settings where id = 'support'"))[0].handle), 'Aemmah');
 });

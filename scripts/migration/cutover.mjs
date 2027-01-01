@@ -29,7 +29,7 @@ import { freezeRules } from './freeze-firestore-rules.mjs';
 const env = process.env;
 const mode = process.argv[2];
 const DATABASE = 'ai-studio-mihrab-c46bc70f-faae-41ff-93c4-7abfe9c33fc3';
-const ORIGINAL_RULES_COMMIT = 'e0ee3ad'; // origin/main before the migration
+const ORIGINAL_RULES_COMMIT = '5f7f8c7'; // origin/main that this branch has merged
 const log = (s) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`);
 const run = (cmd, args, extra = {}) => execFileSync(cmd, args, { stdio: 'inherit', env: { ...env, ...extra } });
 
@@ -46,6 +46,11 @@ async function preconditions() {
   const problems = [];
   const cut = await db.one('job_state', 'select=data&id=eq.migration:cutover');
   if (cut?.data?.done) problems.push('the cutover is already done');
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+  git('fetch', '-q', 'origin', 'main');
+  if (!git('rev-parse', 'origin/main').startsWith(ORIGINAL_RULES_COMMIT)) {
+    problems.push('main has changed since it was merged into this branch: merge and port it first (the rules and the site would be stale)');
+  }
   const { problems: health } = await healthCheck({ db, url: env.SUPABASE_URL, publishableKey: env.SUPABASE_PUBLISHABLE_KEY });
   problems.push(...health);
   if (!env.ACCESS_TOKEN) problems.push('ACCESS_TOKEN missing');

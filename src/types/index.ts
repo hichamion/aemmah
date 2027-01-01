@@ -266,3 +266,21 @@ export interface ImamFormFiles {
   visaFile?: File | null;
   certsFile?: File | null;
 }
+
+/** One change an imam or a mosque made to its own profile (kept for the admin to review or undo). */
+export interface ProfileEdit {
+  id: string;
+  targetType: 'imam' | 'mosque';
+  targetId: string;
+  targetName: string;
+  ownerUid: string;
+  editorUid: string;
+  at: string;
+  /** Field name → the value before and after the change. `had` is false when the field did not exist before. */
+  changes: Record<string, { before: unknown; after: unknown; had: boolean }>;
+  /** The photo is not stored in the log (too large); only the fact that it changed. */
+  photoChanged?: boolean;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
+  revertedAt?: string | null;
+}

@@ -151,7 +151,18 @@ export function toFirestoreDocs(tables, fileOf, { supabaseUrl = '' } = {}) {
       createdAt: iso(r.created_at), updatedAt: iso(r.updated_at),
     });
   }
-  for (const r of T('site_settings')) put(`siteSettings/${r.id}`, { showDefaultSlides: r.show_default_slides });
+  for (const r of T('site_settings')) {
+    put(`siteSettings/${r.id}`, r.id === 'support'
+      ? { enabled: r.enabled, handle: r.handle, people: r.people, mosques: r.mosques }
+      : { showDefaultSlides: r.show_default_slides });
+  }
+  for (const r of T('profile_edits')) {
+    put(`profileEdits/${r.id}`, {
+      targetType: r.target_type, targetId: r.target_id, targetName: r.target_name, ownerUid: r.owner_uid, editorUid: r.editor_uid,
+      at: iso(r.at), changes: r.changes, photoChanged: r.photo_changed, reviewedAt: iso(r.reviewed_at), reviewedBy: r.reviewed_by,
+      revertedAt: iso(r.reverted_at),
+    });
+  }
   for (const r of T('job_state')) if (!/^(migration|maintenance):/.test(r.id)) put(`jobState/${r.id}`, r.data);
   for (const r of T('welcomes')) {
     put(`welcomes/${r.id}`, defined({ kind: r.kind, ownerUid: r.owner_uid, name: r.name, sentAt: iso(r.sent_at), email: r.email, emailId: r.email_id, emailedAt: iso(r.emailed_at) }));

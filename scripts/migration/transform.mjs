@@ -137,11 +137,15 @@ const COLUMNS = {
     id: null, chip: '', title: null, text: '', cta: '', target: null, url: '', image_path: null, sort_order: 0, active: true,
     created_at: null, updated_at: null,
   },
-  site_settings: { id: null, show_default_slides: true },
+  site_settings: { id: null, show_default_slides: true, enabled: null, handle: null, people: null, mosques: null },
   job_state: { id: null, data: {}, updated_at: null },
   welcomes: { id: null, kind: null, owner_uid: null, name: null, sent_at: null, email: null, email_id: null, emailed_at: null },
   feedback_emails: { id: null, resend_id: null, sent_at: null },
   mosque_announcements: { id: null, mosque_name: null, sent_at: null, imams: null, email: null, emailed_to: [], emailed_at: null, data: {} },
+  profile_edits: {
+    id: null, target_type: null, target_id: null, target_name: '', owner_uid: null, editor_uid: null, at: null, changes: {},
+    photo_changed: false, reviewed_at: null, reviewed_by: null, reverted_at: null,
+  },
 };
 
 /** Parents before children (upsert order). */
@@ -558,8 +562,18 @@ export function transform(source, { supabaseUrl } = {}) {
     });
   }
   for (const d of take('siteSettings')) {
-    unmapped('siteSettings', d, ['showDefaultSlides']);
-    row('site_settings', { id: d.id, show_default_slides: d.data.showDefaultSlides !== false });
+    const x = d.data;
+    unmapped('siteSettings', d, d.id === 'support' ? ['enabled', 'handle', 'people', 'mosques'] : ['showDefaultSlides']);
+    row('site_settings', { id: d.id, show_default_slides: x.showDefaultSlides !== false, enabled: x.enabled, handle: x.handle, people: x.people, mosques: x.mosques });
+  }
+  for (const d of take('profileEdits')) {
+    const x = d.data;
+    unmapped('profileEdits', d, ['targetType', 'targetId', 'targetName', 'ownerUid', 'editorUid', 'at', 'changes', 'photoChanged', 'reviewedAt', 'reviewedBy', 'revertedAt']);
+    row('profile_edits', {
+      id: d.id, target_type: x.targetType, target_id: str(x.targetId), target_name: str(x.targetName).slice(0, 150), owner_uid: x.ownerUid,
+      editor_uid: x.editorUid, at: ts(x.at) || ts(d.createTime), changes: obj(x.changes), photo_changed: bool(x.photoChanged),
+      reviewed_at: ts(x.reviewedAt), reviewed_by: x.reviewedBy ?? null, reverted_at: ts(x.revertedAt),
+    });
   }
 
   // --- state of the scheduled jobs ---

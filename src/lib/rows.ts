@@ -7,7 +7,7 @@ import { photoUrl } from '../supabase';
  */
 const TIMESTAMPS = new Set([
   'created_at', 'updated_at', 'privacy_accepted_at', 'deletion_requested_at', 'approved_at', 'applied_at', 'sent_at', 'read_at',
-  'reported_at', 'edited_at', 'published_at', 'saved_at', 'at',
+  'reported_at', 'edited_at', 'reviewed_at', 'reverted_at', 'published_at', 'saved_at', 'at',
 ]);
 const RENAME: Record<string, string> = { photo_url: 'photoURL', sort_order: 'order' };
 const RENAME_BACK: Record<string, string> = Object.fromEntries(Object.entries(RENAME).map(([k, v]) => [v, k]));

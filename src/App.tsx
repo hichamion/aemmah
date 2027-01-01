@@ -69,7 +69,7 @@ import { TermsPage } from './components/TermsPage';
 import { Footer } from './components/Footer';
 import { MobileNav } from './components/MobileNav';
 import { Intro, shouldShowIntro } from './components/Intro';
-import { ACCOUNT_DELETION_GRACE_DAYS, MIN_ITEMS_FOR_STATS, SUPPORT_ENABLED } from './config';
+import { ACCOUNT_DELETION_GRACE_DAYS, MIN_ITEMS_FOR_STATS } from './config';
 import { ContactPage } from './components/ContactPage';
 import { AboutPage } from './components/AboutPage';
 import { TestimonialsHome, TestimonialsPage } from './components/Testimonials';
@@ -229,11 +229,6 @@ export default function App() {
   useEffect(() => {
     void trackVisit();
   }, []);
-
-  // The support page exists only once a payment method is configured (src/config.ts).
-  useEffect(() => {
-    if (currentView === 'support' && !SUPPORT_ENABLED) setCurrentView('home');
-  }, [currentView, setCurrentView]);
 
   // The admin view is only for admins.
   useEffect(() => {
@@ -737,8 +732,10 @@ export default function App() {
   const handleToggleMosqueActive = async (mosque: MosqueJob) => {
     try {
       await setMosqueActive(mosque.id, mosque.activeState === 'closed' ? 'active' : 'closed');
+      return true;
     } catch (err) {
       showError(err);
+      return false;
     }
   };
 
@@ -1041,7 +1038,7 @@ export default function App() {
                 onOpenAdminPanel={() => setCurrentView('admin')}
                 onOpenMyProfile={handleOpenMyProfile}
                 onOpenCommunity={() => setCurrentView('community')}
-                onOpenSupport={SUPPORT_ENABLED ? () => setCurrentView('support') : undefined}
+                onOpenSupport={() => setCurrentView('support')}
                 userName={role === 'visitor' ? undefined : displayName}
                 currentRole={role}
                 imamsCount={activeImamsCount}
@@ -1223,7 +1220,7 @@ export default function App() {
               />
             )}
 
-            {currentView === 'support' && SUPPORT_ENABLED && <SupportPage onBack={() => setCurrentView('home')} />}
+            {currentView === 'support' && <SupportPage mosque={role === 'mosque'} onBack={() => setCurrentView('home')} />}
           </>
         )}
       </Suspense>
@@ -1242,7 +1239,7 @@ export default function App() {
         onOpenContact={() => setCurrentView('contact')}
         onOpenAbout={() => setCurrentView('about')}
         onOpenTestimonials={() => setCurrentView('testimonials')}
-        onOpenSupport={SUPPORT_ENABLED ? () => setCurrentView('support') : undefined}
+        onOpenSupport={() => setCurrentView('support')}
         hasOwnImamProfile={!!myImam}
       />
 

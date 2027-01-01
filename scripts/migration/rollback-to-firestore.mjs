@@ -34,7 +34,7 @@ const DATABASE = env.DATABASE_ID || 'ai-studio-mihrab-c46bc70f-faae-41ff-93c4-7a
 const ROOT = `projects/${PROJECT}/databases/${DATABASE}/documents`;
 const MANAGED = new Set(['admins', 'users', 'imams', 'imamContacts', 'privateDocs', 'recitations', 'mosques', 'mosqueContacts', 'applications',
   'messages', 'reports', 'feedback', 'testimonials', 'testimonialContacts', 'communitySettings', 'posts', 'media', 'files', 'visits',
-  'visitors', 'profileStats', 'announcements', 'siteSettings', 'jobState', 'welcomes', 'feedbackEmails', 'mosqueAnnouncements']);
+  'visitors', 'profileStats', 'announcements', 'siteSettings', 'jobState', 'welcomes', 'feedbackEmails', 'mosqueAnnouncements', 'profileEdits']);
 
 /** Fields as the export decodes them (a Firestore timestamp becomes its ISO string), to compare with it. */
 const plainOf = (v) =>

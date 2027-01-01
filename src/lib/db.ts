@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { auth } from '../firebase';
 import { supabase } from '../supabase';
+import type { ProfileEdit } from '../types';
 import { compressImage } from './image';
 import { ACCOUNT_DELETION_GRACE_DAYS } from '../config';
 import {
@@ -448,6 +449,45 @@ export type ImamEditableFields = Pick<
   | 'ramadanNote'
   | 'availableAfterDate'
 >;
+
+// ---------------------------------------------------------------------------
+// Edit log: the database records an owner's change of their own profile (trigger, public.profile_edits), so the
+// admin can review it, and undo it if needed.
+// ---------------------------------------------------------------------------
+
+/** Admin: the latest profile edits made by imams and mosques, live. */
+export function useProfileEdits(enabled: boolean): { edits: ProfileEdit[]; unreviewed: number; loading: boolean } {
+  const [edits, setEdits] = useState<ProfileEdit[]>([]);
+  const [loading, setLoading] = useState(enabled);
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribeLive(
+      [{ table: 'profile_edits' }],
+      async () => fromRows<ProfileEdit>(await must(supabase.from('profile_edits').select('*').order('at', { ascending: false }).limit(200))),
+      (rows) => {
+        setEdits(rows);
+        setLoading(false);
+      },
+      (err) => {
+        console.warn('[profileEdits]', err);
+        setLoading(false);
+      },
+    );
+  }, [enabled]);
+  const unreviewed = edits.filter((e) => !e.reviewedAt && !e.revertedAt).length;
+  return { edits, unreviewed, loading };
+}
+
+/** Admin: marks an edit as looked at. */
+export async function markProfileEditReviewed(id: string) {
+  await must(supabase.from('profile_edits').update({ reviewed_at: nowIso(), reviewed_by: auth.currentUser?.uid ?? '' }).eq('id', id));
+}
+
+/** Admin: puts the profile back as it was before this edit, and marks the edit as undone. */
+export async function revertProfileEdit(edit: ProfileEdit) {
+  await maybe(supabase.rpc('revert_profile_edit', { p_id: edit.id }));
+  if (edit.targetType === 'imam') contactCache.delete(`imam:${edit.targetId}`);
+}
 
 export async function saveImam(params: {
   existing: ImamProfile | null;

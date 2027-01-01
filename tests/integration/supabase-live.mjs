@@ -243,6 +243,25 @@ try {
     assert.ok(Math.max(t1, t2, t3) < 3000);
   });
 
+  await step('profile edit log: owner\'s change is logged for the admins, who can undo it', async () => {
+    ok(await imamB.db().from('imams').update({ ramadan_note: `IT ${run}` }).eq('id', imamB.uid).select('id').single());
+    assert.equal(ok(await imamB.db().from('profile_edits').select('id')).length, 0, 'owners do not read the log');
+    const [edit] = ok(await adminUser.db().from('profile_edits').select('*').eq('target_id', imamB.uid).order('at', { ascending: false }).limit(1));
+    assert.equal(edit.changes.ramadanNote.after, `IT ${run}`);
+    ok(await adminUser.db().rpc('revert_profile_edit', { p_id: edit.id }));
+    const { ramadan_note } = ok(await imamB.db().from('imams').select('ramadan_note').eq('id', imamB.uid).single());
+    assert.notEqual(ramadan_note, `IT ${run}`);
+  });
+
+  // Writes back exactly what is there: this test also runs against the live site, where the handle receives money.
+  await step('support settings: visitors read, only admins write', async () => {
+    const current = ok(await visitor.from('site_settings').select('*').eq('id', 'support').maybeSingle());
+    refused(await imamB.db().from('site_settings').upsert({ id: 'support', enabled: true, handle: 'x', people: '1', mosques: '1' }).select('id'));
+    ok(await adminUser.db().from('site_settings').upsert(current ?? { id: 'support', enabled: false, handle: '', people: '5', mosques: '50' }).select('id'));
+    assert.deepEqual(ok(await visitor.from('site_settings').select('*').eq('id', 'support').maybeSingle())?.handle, current?.handle ?? '');
+    if (!current) await admin.remove('site_settings', 'id=eq.support');
+  });
+
   await step('account deletion removes the account\'s rows and returns its files', async () => {
     const objects = ok(await imamA.db().rpc('delete_my_data'));
     assert.ok(objects.some((o) => o.bucket === 'recitations') && objects.some((o) => o.bucket === 'private-docs'));

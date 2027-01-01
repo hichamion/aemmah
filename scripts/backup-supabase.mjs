@@ -21,7 +21,8 @@ import { appendSummary, supabaseAdmin } from './lib/admin-clients.mjs';
 export const TABLES = ['admins', 'users', 'imams', 'imam_contacts', 'private_docs', 'recitations', 'mosques', 'mosque_contacts',
   'applications', 'messages', 'reports', 'feedback', 'testimonials', 'testimonial_contacts', 'community_settings', 'posts',
   'post_votes', 'post_poll_votes', 'post_comments', 'media', 'files', 'saved_posts', 'notifications', 'visits', 'visitors',
-  'profile_stats', 'announcements', 'site_settings', 'job_state', 'welcomes', 'feedback_emails', 'mosque_announcements'];
+  'profile_stats', 'announcements', 'site_settings', 'job_state', 'welcomes', 'feedback_emails', 'mosque_announcements',
+  'profile_edits'];
 export const BUCKETS = ['photos', 'private-docs', 'recitations', 'community'];
 const MAGIC = Buffer.from('AEMMAHBK1');
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');

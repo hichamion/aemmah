@@ -20,13 +20,8 @@ export const HERO_PHOTOS = {
   recitation: 'hero-recitation.jpg', // a microphone and a mushaf in a mosque
 };
 
-/**
- * Optional support (donations). Fill in what you want to show; the "ادعم المنصة" page and links
- * appear only when at least one method is set. Never put anything here you would not publish openly.
- */
+// Public bank details, only displayed when support is enabled in the admin panel.
 export const SUPPORT = {
-  /** e.g. 'https://paypal.me/yourname' */
-  paypalUrl: '',
   bank: {
     holder: '', // account holder name
     iban: '',
@@ -36,8 +31,6 @@ export const SUPPORT = {
     reference: 'دعم منصة أئمة',
   },
 };
-
-export const SUPPORT_ENABLED = Boolean(SUPPORT.paypalUrl || SUPPORT.bank.iban);
 
 /**
  * The site's admin mailbox: whoever signs in with it (after confirming the address) is an admin.
