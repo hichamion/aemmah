@@ -28,7 +28,7 @@ import { loadExport, pkOf, TABLE_ORDER, transform } from './transform.mjs';
 
 const BUCKETS = ['photos', 'private-docs', 'recitations', 'community'];
 const TIMESTAMP_COLUMNS = new Set(['created_at', 'updated_at', 'privacy_accepted_at', 'deletion_requested_at', 'approved_at', 'applied_at',
-  'sent_at', 'read_at', 'reported_at', 'edited_at', 'published_at', 'saved_at', 'at', 'emailed_at']);
+  'sent_at', 'read_at', 'reported_at', 'edited_at', 'published_at', 'saved_at', 'at', 'emailed_at', 'reviewed_at', 'reverted_at']);
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const keyOf = (table, row) => pkOf(table).map((c) => row[c]).join('\u0000');

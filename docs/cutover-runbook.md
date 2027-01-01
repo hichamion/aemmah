@@ -50,7 +50,7 @@ From here the site writes to Supabase, and Firestore stays frozen (read-only).
 1. Put the old site back — a revert commit on main (GitHub Pages redeploys it in ~2 minutes):
    ```bash
    rm -rf /tmp/aemmah-revert && git clone git@github.com:hichamion/aemmah.git /tmp/aemmah-revert
-   cd /tmp/aemmah-revert && git rm -rqf . && git checkout 5f7f8c7 -- . && git commit -m "Back to the Firestore version" && git push origin main
+   cd /tmp/aemmah-revert && git rm -rqf . && git checkout 5f7f8c7 -- . && git -c user.name=osama -c user.email=33330181+Osama131@users.noreply.github.com commit -m "Back to the Firestore version" && git push origin main
    ```
    (or on GitHub: Actions → «Deploy Aemmah to GitHub Pages» can only redeploy main, so the revert is needed.)
 2. Unfreeze Firestore: section B, option 1 or 2.

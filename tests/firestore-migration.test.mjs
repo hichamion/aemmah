@@ -54,7 +54,7 @@ function baseExport() {
     visits: [['v1', { at: { timestampValue: '2026-12-06T10:00:00.123456Z' } }]],
     communitySettings: [['main', { postingEnabled: b(true), hadithEmbedUrl: s('https://example.com/h') }]],
     siteSettings: [['support', { enabled: b(true), handle: s('Aemmah'), people: s('5,10'), mosques: s('50') }], ['home', { showDefaultSlides: b(false) }]],
-    profileEdits: [['edit1', { targetType: s('imam'), targetId: s(IMAM), targetName: s('Imam'), ownerUid: s(IMAM), editorUid: s(IMAM), at: s('2026-12-30T10:00:00.000Z'), changes: map({ age: map({ before: i(39), after: i(40), had: b(true) }) }), photoChanged: b(true), reviewedAt: { nullValue: null } }]],
+    profileEdits: [['edit1', { targetType: s('imam'), targetId: s(IMAM), targetName: s('Imam'), ownerUid: s(IMAM), editorUid: s(IMAM), at: s('2026-12-30T10:00:00.000Z'), changes: map({ age: map({ before: i(39), after: i(40), had: b(true) }) }), photoChanged: b(true), reviewedAt: s('2026-12-31T10:00:00.000Z'), reviewedBy: s('admin'), revertedAt: { nullValue: null } }]],
     jobState: [['welcome-new-imams', { createdAt: s('2026-12-06T10:00:00.000Z'), updatedAt: s('2026-12-06T10:00:00.000Z') }]],
   };
 }
