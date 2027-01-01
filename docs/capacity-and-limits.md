@@ -36,15 +36,27 @@ The site has **not been load-tested** on Supabase.
 - **Most exposed:** messages (231 rows on 2027-01-01). Also any other list that grows past 1,000 rows.
 - **Not affected:** visit statistics (a database function) and the scripts (`db.select` reads in pages).
 - **Check** (SQL Editor): `select relname, n_live_tup from pg_stat_user_tables where schemaname = 'public' order by 2 desc;`
-- **Action:** Supabase dashboard → Project Settings → Data API → Max rows: 10000. This is a project setting, so set it
-  again if the project is recreated. The lasting fix is to load long lists in pages (`src/lib/db.ts`).
+- **Stop-gap:** Supabase dashboard → Project Settings → Data API → Max rows: 10000, then Save. It only moves the
+  limit, and it is a project setting: set it again if the project is recreated.
+- **Lasting fix (for later):**
+  1. Add a helper next to `must` (`src/lib/errors.ts`) that reads a query in pages with `.range(from, from + 999)`
+     until a page is short. Every paged query needs a fixed order ending in a unique column, or rows can be skipped
+     or repeated between pages.
+  2. Use it for every list that can grow: `src/lib/db.ts`, `src/lib/community.ts` and the other `subscribeLive` loads.
+  3. For messages, which grow by one per imam with each new mosque, show the newest ones and load older ones on
+     request instead of downloading all of them (this also saves download allowance).
+  4. Give `db.select` (`scripts/lib/admin-clients.mjs`), used by backups and the jobs, a fixed order too.
+  5. Test with more than 1,000 rows.
 
 ### 2. E-mail: Resend, 100 per day and 3,000 per month (free plan)
 - Applied already before the switch. One new mosque e-mails every imam who has alerts on (about 60), so two
   announcements on one day exceed the limit. Welcome e-mails use the same allowance.
 - **Symptom:** the hourly job logs «Resend daily limit reached»; e-mails arrive a day or more late. The announcements
   stay `pending` and are sent by later runs. The health check may report late welcome e-mails.
-- **Action:** approve new mosques on different days, or upgrade to Resend Pro (50,000 per month, no daily cap).
+- **In-app messages are not affected:** they are written before any e-mail, by the next hourly job after approval.
+- **Decision (2027-01-01):** late e-mails are acceptable while the in-app messages arrive the same day.
+- **Action if that changes:** approve new mosques on different days, or upgrade to Resend Pro (50,000 per month, no
+  daily cap).
 
 ### 3. Downloads: 5 GB per month, plus 5 GB cached (photos)
 - Rough capacity: 80,000 loads of the lists, 25,000 recitation plays, or 5,000 new visitors who see every photo. Every
