@@ -12,7 +12,7 @@ FIREBASE=~/.npm/_npx/7750544ccf494d8b/node_modules/.bin/firebase   # or: npx fir
 ---------------------------------------------------------------------------------------------------------------
 
 ## A. Before anything (no effect on the site)
-You add the GitHub secret `SUPABASE_SECRET_KEY`; I commit the branch (not pushed to main).
+You add the GitHub secret `SUPABASE_SECRET_KEY`. The branch is committed locally (not pushed to main).
 
 **If something goes wrong here:** nothing to do — the live site is untouched.
 
@@ -47,25 +47,22 @@ From here the site writes to Supabase, and Firestore stays frozen (read-only).
 
 **If the new site misbehaves (within the same day):**
 
-1. Put the old site back — a revert commit on main (GitHub Pages redeploys it in ~2 minutes):
+1. Only if people already wrote on the new site (messages, profiles…) and you want to keep that: copy Supabase
+   back into Firestore FIRST, while Firestore is still frozen:
+   ```bash
+   source ~/aemmah-migration-work/env.sh
+   node scripts/maintenance.mjs on                                       # no writes in Supabase while copying
+   node scripts/migration/rollback-to-firestore.mjs --dry-run            # shows what would be written
+   node scripts/migration/rollback-to-firestore.mjs                      # writes and verifies
+   ```
+   Skipping this (or if it fails) loses only what was written on the new site after the switch — it stays in Supabase.
+2. Put the old site back — a revert commit on main (GitHub Pages redeploys it in ~2 minutes; the «Deploy Firestore
+   rules» workflow may publish the writable rules by itself at this point, hence step 1 first):
    ```bash
    rm -rf /tmp/aemmah-revert && git clone git@github.com:hichamion/aemmah.git /tmp/aemmah-revert
    cd /tmp/aemmah-revert && git rm -rqf . && git checkout 5f7f8c7 -- . && git -c user.name=osama -c user.email=33330181+Osama131@users.noreply.github.com commit -m "Back to the Firestore version" && git push origin main
    ```
-   (or on GitHub: Actions → «Deploy Aemmah to GitHub Pages» can only redeploy main, so the revert is needed.)
-2. Unfreeze Firestore: section B, option 1 or 2.
-   The «Deploy Firestore rules» workflow may also publish the original rules by itself after the revert.
-3. Only if people already wrote on the new site (messages, profiles…) and you want to keep that: copy Supabase
-   back into Firestore BEFORE step 2 (otherwise later):
-   ```bash
-   cd /home/osama/aemmah.worktrees/supabase-full
-   export SUPABASE_URL=https://pzpluhzagtfzjeuxmcgl.supabase.co SUPABASE_SECRET_KEY=$(~/aemmah-migration-work/sbkey secret) \
-          ACCESS_TOKEN=$(~/aemmah-migration-work/gtoken)
-   node scripts/maintenance.mjs on                                       # no writes in Supabase while copying
-   node scripts/migration/rollback-to-firestore.mjs --dry-run --force    # shows what would be written
-   node scripts/migration/rollback-to-firestore.mjs --force              # writes and verifies
-   ```
-   Skipping this loses only what was written on the new site after the switch.
+3. Unfreeze Firestore: section B, option 1 or 2.
 
 Check: aemmah.com shows the previous version (Firestore) and saving works.
 
@@ -78,7 +75,7 @@ Check: aemmah.com shows the previous version (Firestore) and saving works.
 
 ## Private files on this machine (not in git)
 `~/aemmah-migration-work/` (mode 700, only user osama):
-- `export-20261217T092218Z/`, `export-20261217T103244Z/` (24 MB each): full Firestore exports — accounts, contacts,
+- `export-*/` (about 25 MB each): full Firestore exports — accounts, contacts,
   messages, visa/certificate documents. Delete after the cutover is confirmed: `rm -rf ~/aemmah-migration-work/export-*`
 - `firestore.rules.ORIGINAL`: the rules to unfreeze with (keep until the migration is finished).
 - small helper scripts (`gtoken`, `sbkey`, `sbq`…): they read the existing CLI logins, they store no secret.

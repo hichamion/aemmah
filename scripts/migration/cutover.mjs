@@ -100,6 +100,14 @@ if (mode === '--check' || mode === '--go') {
   log('publishing the original firestore.rules again (writes open)');
   deployRules(originalRules());
   log('Firestore writable again; the live site works as before.');
+  // If the site was never switched, a later --go must be able to copy again.
+  try {
+    run(process.execPath, ['scripts/migration/verify-live.mjs', 'old']);
+    await supabaseAdmin().saveState('migration:cutover', { done: false, at: new Date().toISOString() });
+    log('the Firestore import is open again for a later attempt');
+  } catch {
+    log('the new site may still be live: the Firestore import stays closed, so a copy cannot overwrite what was written there');
+  }
 } else {
   console.error('Usage: node scripts/migration/cutover.mjs --check | --go | --unfreeze');
   process.exit(1);
