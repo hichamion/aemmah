@@ -43,17 +43,17 @@ service cloud.firestore {
     // ---------- admins (create these documents manually in the console) ----------
     match /admins/{userId} {
       allow read: if signedIn() && me() == userId;
-      /* frozen: write */
+      allow get: if false; /* frozen: write */
     }
 
     // ---------- users ----------
     match /users/{userId} {
       allow read: if signedIn() && (me() == userId || isAdmin());
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
       // Owners may edit their name/photo, never role. They may only DROP "verified" (set it to false),
       // e.g. when their last approved mosque is deleted. Admins may set "verified".
-      /* frozen: update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: delete */
     }
 
     // ---------- imams ----------
@@ -118,9 +118,9 @@ service cloud.firestore {
         || (signedIn() && resource.data.ownerUid == me())
         || isAdmin();
       // An imam account may create exactly one profile, whose id is its uid, always "pending".
-      /* frozen: create */
-      /* frozen: update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: delete */
     }
 
     match /imamContacts/{imamId} {
@@ -131,8 +131,8 @@ service cloud.firestore {
         || (isVerifiedMosque()
             && get(/databases/$(database)/documents/imams/$(imamId)).data.approvalStatus == 'approved'));
       allow list: if isAdmin();
-      /* frozen: create, update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create, update */
+      allow get: if false; /* frozen: delete */
     }
 
     // ---------- private documents of an imam (visa, certificates) ----------
@@ -140,14 +140,14 @@ service cloud.firestore {
     match /privateDocs/{docId} {
       allow get: if signedIn() && (resource == null || resource.data.ownerUid == me() || isAdmin());
       allow list: if false;
-      /* frozen: create, update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create, update */
+      allow get: if false; /* frozen: delete */
 
       match /chunks/{n} {
         allow get: if signedIn() && (get(/databases/$(database)/documents/privateDocs/$(docId)).data.ownerUid == me() || isAdmin());
         allow list: if false;
-        /* frozen: create, update */
-        /* frozen: delete */
+        allow get: if false; /* frozen: create, update */
+        allow get: if false; /* frozen: delete */
       }
     }
 
@@ -174,8 +174,8 @@ service cloud.firestore {
         || isAdmin();
       allow list: if false;
       // The imam (whose imam document id is their uid) or an admin, for an existing imam profile.
-      /* frozen: create, update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create, update */
+      allow get: if false; /* frozen: delete */
     }
 
     // ---------- mosques ----------
@@ -209,9 +209,9 @@ service cloud.firestore {
       allow list: if resource.data.approvalStatus == 'approved'
         || (signedIn() && resource.data.ownerUid == me())
         || isAdmin();
-      /* frozen: create */
-      /* frozen: update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: delete */
     }
 
     match /mosqueContacts/{mosqueId} {
@@ -223,8 +223,8 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/imams/$(me()))
             && get(/databases/$(database)/documents/imams/$(me())).data.approvalStatus == 'approved'));
       allow list: if isAdmin();
-      /* frozen: create, update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create, update */
+      allow get: if false; /* frozen: delete */
     }
 
     // ---------- applications ----------
@@ -233,11 +233,11 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.imamUid == me()
         || resource.data.mosqueOwnerUid == me()
         || isAdmin());
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
       // Only the mosque owner (or an admin) can change the status, and nothing else.
-      /* frozen: update */
+      allow get: if false; /* frozen: update */
       // The imam (withdraw) or the mosque owner (account deletion / cleanup) may delete an application.
-      /* frozen: delete */
+      allow get: if false; /* frozen: delete */
     }
 
     // ---------- messages ----------
@@ -245,24 +245,24 @@ service cloud.firestore {
       // Admins can read every conversation (the «متابعة التواصل» tab), to settle problems between an imam
       // and a mosque; users are told so in the inbox and the privacy policy. They can't change or delete them.
       allow read: if signedIn() && (me() in resource.data.participants || isAdmin());
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
       // Only the receiver can mark a message as read (and record when, shown to the sender as «قُرئت»).
-      /* frozen: update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: delete */
     }
 
     // ---------- reports ----------
     // Log of the changes imams and mosques make to their own profiles. The owner writes an entry with its own
     // edit; only admins read it, mark it reviewed, undo it, or delete it.
     match /profileEdits/{editId} {
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
       allow read: if isAdmin();
-      /* frozen: update */
+      allow get: if false; /* frozen: update */
     }
 
     match /reports/{reportId} {
       allow read: if isAdmin();
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
     }
 
     // ---------- feedback ("contact the admin" / suggestions) ----------
@@ -271,24 +271,24 @@ service cloud.firestore {
     match /testimonials/{testimonialId} {
       allow get, list: if resource.data.status == 'approved' || isAdmin();
       // Answers to three questions (at least one, 10+ characters), a short introduction and the city.
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
       // The admin approves / hides and pins (pinned ones are shown first).
       // The admin approves / hides, pins, and may correct the text (name, introduction, answers).
-      /* frozen: update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: delete */
     }
 
     // Private e-mail / phone left with an opinion (optional): written together with a new pending
     // opinion of the same id, readable only by admins, never published.
     match /testimonialContacts/{testimonialId} {
       allow read: if isAdmin();
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
     }
 
     match /feedback/{feedbackId} {
       allow read: if isAdmin();
-      /* frozen: update */
-      /* frozen: create */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: create */
     }
 
     // ---------- community: «ملتقى الأئمة» ----------
@@ -359,79 +359,79 @@ service cloud.firestore {
     match /posts/{postId} {
       allow read: if isCommunityMember()
         && (resource.data.status == 'published' || resource.data.authorUid == me() || isAdmin());
-      /* frozen: create */
-      /* frozen: update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: delete */
 
       // One like OR dislike per member (document id = uid); nobody can read others' votes.
       match /votes/{uid} {
         allow read: if signedIn() && uid == me();
-        /* frozen: create, update */
-        /* frozen: delete */
+        allow get: if false; /* frozen: create, update */
+        allow get: if false; /* frozen: delete */
       }
 
       // One poll vote per member; only the totals on the post are visible.
       match /pollVotes/{uid} {
         allow read: if signedIn() && uid == me();
-        /* frozen: create, update */
-        /* frozen: delete */
+        allow get: if false; /* frozen: create, update */
+        allow get: if false; /* frozen: delete */
       }
 
       match /comments/{commentId} {
         allow read: if isCommunityMember();
-        /* frozen: create */
-        /* frozen: delete */
+        allow get: if false; /* frozen: create */
+        allow get: if false; /* frozen: delete */
       }
     }
 
     // Post images (compressed, ≤ ~260 KB) and PDF attachments (≤ 2 MB, split in ≤ 4 chunks).
     match /media/{mediaId} {
       allow read: if isCommunityMember();
-      /* frozen: create */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create */
+      allow get: if false; /* frozen: delete */
     }
 
     match /files/{fileId} {
       allow read: if isCommunityMember();
-      /* frozen: create */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create */
+      allow get: if false; /* frozen: delete */
 
       match /chunks/{n} {
         allow read: if isCommunityMember();
-        /* frozen: create */
-        /* frozen: delete */
+        allow get: if false; /* frozen: create */
+        allow get: if false; /* frozen: delete */
       }
     }
 
     // Personal library (saved posts) and notifications.
     match /users/{userId}/saved/{postId} {
       allow read: if signedIn() && me() == userId;
-      /* frozen: create, update */
+      allow get: if false; /* frozen: create, update */
     }
 
     match /users/{userId}/notifications/{notificationId} {
       allow read: if signedIn() && me() == userId;
-      /* frozen: update */
-      /* frozen: create */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: create */
     }
 
     match /communitySettings/{docId} {
       allow read: if isCommunityMember();
-      /* frozen: write */
+      allow get: if false; /* frozen: write */
     }
 
     // ---------- anonymous visit statistics ----------
     // visits/{id}: one per opening of the site; visitors/{id}: first visit of a browser whose user agreed.
     // Only a server timestamp is stored (no IP, no user data). Create-only; admins read the counts.
     match /visits/{id} {
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
       allow read: if isAdmin();
-      /* frozen: update, delete */
+      allow get: if false; /* frozen: update, delete */
     }
     match /visitors/{id} {
-      /* frozen: create */
+      allow get: if false; /* frozen: create */
       allow read: if isAdmin();
-      /* frozen: update, delete */
+      allow get: if false; /* frozen: update, delete */
     }
 
     // ---------- per-profile counters (admin only) ----------
@@ -439,9 +439,9 @@ service cloud.firestore {
     function statOf(d, k) { return d.get(k, 0); }
     match /profileStats/{id} {
       allow read: if isAdmin();
-      /* frozen: create */
-      /* frozen: update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create */
+      allow get: if false; /* frozen: update */
+      allow get: if false; /* frozen: delete */
     }
 
     // ---------- home banner announcements (managed by admins) ----------
@@ -457,16 +457,16 @@ service cloud.firestore {
     }
     match /announcements/{id} {
       allow read: if true;
-      /* frozen: create, update */
-      /* frozen: delete */
+      allow get: if false; /* frozen: create, update */
+      allow get: if false; /* frozen: delete */
     }
     match /siteSettings/support {
-      /* frozen: create, update */
+      allow get: if false; /* frozen: create, update */
     }
 
     match /siteSettings/{id} {
       allow read: if true;
-      /* frozen: write */
+      allow get: if false; /* frozen: write */
     }
 
     // Everything else is closed.

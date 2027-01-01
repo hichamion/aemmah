@@ -41,6 +41,17 @@ function deployRules(text) {
 }
 const originalRules = () => execFileSync('git', ['show', `${ORIGINAL_RULES_COMMIT}:firestore.rules`], { encoding: 'utf8' });
 
+/** Compiles rules on Firebase without publishing them; returns the errors. */
+async function compileErrors(content) {
+  const res = await fetch('https://firebaserules.googleapis.com/v1/projects/applied-sunspot-701dl:test', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source: { files: [{ name: 'firestore.rules', content }] } }),
+  });
+  if (!res.ok) return [`compile check failed (${res.status})`];
+  return ((await res.json()).issues || []).filter((i) => i.severity === 'ERROR').map((i) => `line ${i.sourcePosition?.line}: ${i.description}`);
+}
+
 async function preconditions() {
   const db = supabaseAdmin();
   const problems = [];
@@ -56,6 +67,11 @@ async function preconditions() {
   problems.push(...health.filter((p) => !/deletion date|welcome e-mail/.test(p)));
   if (!env.ACCESS_TOKEN) problems.push('ACCESS_TOKEN missing');
   if (readFileSync('firestore.rules', 'utf8') !== freezeRules(originalRules())) problems.push('firestore.rules on this branch is not the frozen version of the original rules');
+  if (env.ACCESS_TOKEN) {
+    for (const [name, text] of [['frozen', freezeRules(originalRules())], ['original', originalRules()]]) {
+      problems.push(...(await compileErrors(text)).map((e) => `${name} rules do not compile: ${e}`));
+    }
+  }
   return problems;
 }
 
@@ -82,6 +98,7 @@ if (mode === '--check' || mode === '--go') {
     };
     for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => unfreeze(`interrupted (${sig})`));
     try {
+      deployRules(freezeRules(originalRules()));
       await new Promise((r) => setTimeout(r, 15_000)); // rules take a few seconds to apply everywhere
       const work = env.WORK_DIR || mkdtempSync(join(tmpdir(), 'aemmah-cutover-'));
       mkdirSync(work, { recursive: true, mode: 0o700 });

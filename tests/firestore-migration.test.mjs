@@ -170,7 +170,8 @@ test('frozen Firestore rules: every read kept, every write removed, comments and
     }`;
   const out = freezeRules(src);
   assert.match(out, /allow read: if isAdmin\(\);/);
-  assert.match(out, /\/\* frozen: create \*\//);
+  assert.match(out, /allow get: if false; \/\* frozen: create \*\//);
+  assert.match(freezeRules('match /b/{id} { allow write: if true; }'), /\{ allow get: if false;/);
   assert.match(out, /allow get: if true;/);
   assert.doesNotMatch(out.replace(/\/\/.*$/gm, ''), /allow[^;]*\b(create|update|delete|write)\b/);
 });

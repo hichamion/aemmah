@@ -41,7 +41,8 @@ export function freezeRules(source) {
     out += source.slice(pos, start);
     if (reads.length === list.length) out += source.slice(start, end + 1);
     else if (reads.length) out += `allow ${reads.join(', ')}:${condition};`;
-    else out += `/* frozen: ${list.join(', ')} */`;
+    // A statement that grants nothing takes its place: a match block left empty does not compile.
+    else out += `allow get: if false; /* frozen: ${list.join(', ')} */`;
     pos = end + 1;
     allow.lastIndex = end + 1;
   }
