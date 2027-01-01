@@ -21,7 +21,7 @@
 
 ## التقنيات
 
-React 19 · TypeScript · Vite · Tailwind CSS 4 · Firebase (Auth, Firestore, Storage) · Recharts
+React 19 · TypeScript · Vite · Tailwind CSS 4 · Firebase Authentication (تسجيل الدخول) · Supabase (PostgreSQL، Storage، Realtime، Edge Functions) · Recharts
 
 ## التشغيل محلياً
 
@@ -30,7 +30,7 @@ npm install
 npm run dev      # http://localhost:3000
 npm run build    # بناء نسخة الإنتاج في dist/
 npm run lint     # فحص الأنواع (TypeScript)
-node --test tests/catalog-reads.test.cjs tests/public-counts-worker.test.mjs tests/public-catalog-worker.test.mjs tests/public-snapshot-client.test.cjs  # اختبار القراءات والذاكرة المؤقتة
+npm test         # سياسات قاعدة البيانات (PGlite)، أدوات الترحيل، طبقة البيانات
 ```
 
 ## التجربة المحلية على المحاكي
@@ -38,7 +38,7 @@ node --test tests/catalog-reads.test.cjs tests/public-counts-worker.test.mjs tes
 ```bash
 VITE_FIREBASE_EMULATOR=1 npm run dev
 ```
-يتصل التطبيق بمحاكيات Firebase (Auth على 9099، وFirestore على 8085) بدل المشروع الحقيقي. شغّل المحاكيات قبلها بـ `firebase emulators:start --only firestore,auth`.
+يسجّل التطبيق الدخول عبر محاكي Firebase Auth (المنفذ 9099) بدل المشروع الحقيقي؛ شغّله قبلها بـ `firebase emulators:start --only auth`. البيانات تبقى في مشروع Supabase المحدد بـ `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` (افتراضياً مشروع الموقع، فاستعمل مشروعاً تجريبياً للتجارب).
 
 ## إعداد Firebase (مرة واحدة)
 
@@ -98,10 +98,8 @@ npm run deploy:rules
 
 > ⚠️ إذا واصلت تعديل التطبيق داخل AI Studio، تأكد أنه لا يستبدل `firestore.rules` بنسخة مفتوحة.
 
-### 3. Firebase Storage (اختياري)
-يُستخدم فقط لرفع وثائق التأشيرة والشواهد. فعّله من **Storage** في Firebase Console، وقد يتطلب ذلك خطة Blaze.
-بدونه يعمل كل شيء آخر، وتظهر رسالة واضحة عند محاولة رفع وثيقة.
-الصور الشخصية **لا** تحتاج Storage، فهي تُصغَّر وتُحفظ داخل Firestore.
+### 3. الملفات
+الصور والتسجيلات والوثائق محفوظة في Supabase Storage (انظر «البيانات في Supabase» أدناه)، لا في Firebase Storage ولا داخل قاعدة البيانات.
 
 ### 4. تعيين حساب المدير
 **بريد الإدارة `admin@aemmah.com`** مدير تلقائياً (مكتوب في `ADMIN_EMAIL` في `src/config.ts` وفي `isAdmin()` في `firestore.rules`):
@@ -110,10 +108,7 @@ npm run deploy:rules
 ولإضافة مدير آخر بحساب مختلف:
 1. سجّل الدخول في الموقع مرة واحدة بحسابك.
 2. من **Authentication → Users** انسخ الـ **User UID** الخاص بك.
-3. من **Firestore Database**، وهي القاعدة التي يبدأ اسمها بـ `ai-studio-mihrab-…`:
-   - أنشئ مجموعة اسمها `admins`.
-   - أنشئ داخلها وثيقة **رقمها (Document ID) هو الـ UID** الذي نسخته.
-   - أضف أي حقل، مثلاً `note: "owner"`.
+3. في Supabase افتح **SQL Editor** ونفّذ: `insert into public.admins (uid, note) values ('<UID>', 'owner');`
 4. حدّث الصفحة، فتظهر لك **لوحة الإدارة**.
 
 ### 5. البريد: رسائل «راسل الإدارة» وترحيب الأئمة
@@ -134,12 +129,12 @@ npm run deploy:rules
    - الاسم: `RESEND_API_KEY`
    - القيمة: المفتاح الذي نسخته.
 
-   ويستعمل الإجراء أيضاً `FIREBASE_TOKEN` من الخطوة 2 (ج).
+   ويستعمل الإجراء أيضاً `SUPABASE_SECRET_KEY` (انظر «الأسرار») و`FIREBASE_TOKEN` من الخطوة 2 (ج).
 5. للتجربة افتح **Actions ← Hourly jobs ← Run workflow**. اختيار «dry run» يعرض ما سيُرسل دون إرساله.
 
 المرسل الافتراضي هو `منصة أئمة <contact@alerts.aemmah.com>`، ولا يحتاج هذا العنوان إلى صندوق بريد. لتغييره أضف في **Variables** متغيراً اسمه `MAIL_FROM`.
 تُرسل فقط رسائل «راسل الإدارة» التي وصلت منذ 2026-12-02، وترحيب الأئمة الذين سجّلوا منذ 2026-12-01 (`SINCE` في ملف الإجراء)، وكل واحدة مرة واحدة. إن فشل إرسال بريد، تُعاد المحاولة في التشغيل التالي.
-تحفظ كل مهمة موضعها في `jobState`، فلا تقرأ إلا ما جدّ في آخر يوم قبل ذلك الموضع. لذلك لا يكلّف التشغيل الذي لا جديد فيه إلا قراءات قليلة من حصة Firestore المجانية (50,000 قراءة يومياً للموقع كله)، مهما كثرت الرسائل والأئمة.
+تحفظ كل مهمة موضعها في الجدول `job_state`، فلا تقرأ إلا ما جدّ منذ آخر تشغيل.
 
 ### 6. تشغيل الإجراء في وقته (اختياري، بخادم Docker)
 جدول GitHub المجاني (`schedule`) يتأخر على هذا المستودع ساعات، وقد لا يعمل أصلاً. لذلك يوجد في `tools/dispatcher` حاوية صغيرة تطلب من GitHub تشغيل «Hourly jobs» كل ساعة.
@@ -187,66 +182,101 @@ npm run deploy
 
 في كل الحالات، أضف النطاق الجديد إلى **Authorized domains** في Firebase Authentication.
 
-## نموذج البيانات (Firestore)
+## البيانات في Supabase
 
-عند تفعيل ذاكرة Cloudflare، تُحمّل السجلات العامة من النسخة المؤقتة، وتبقى بيانات الحساب الخاصة وطلبات الترشح والرسائل وغيرها في Firestore. تستمع الإدارة إلى البيانات الكاملة مباشرة، ويستمع العضو إلى سجله الخاص ويدمجه مع السجلات العامة. عند تعطيل الذاكرة يستخدم الموقع Firestore مباشرة.
+تسجيل الدخول بقي في **Firebase Authentication** بنفس الحسابات ونفس معرّفات المستخدمين (UID). أما البيانات والملفات ففي مشروع Supabase `pzpluhzagtfzjeuxmcgl` (منطقة eu-west-1، الخطة المجانية):
 
-### ذاكرة السجلات العامة على Cloudflare (اختيارية)
+- **قاعدة البيانات PostgreSQL**: الجداول والصلاحيات في `supabase/migrations/`. كل جدول عليه Row Level Security تطابق قواعد `firestore.rules` السابقة؛ والمعرّفات هي نفسها معرّفات Firestore، فالروابط المشتركة (`#/imams/<id>`) تبقى صالحة.
+- **Firebase ← Supabase**: يرسل الموقع رمز Firebase (ID token) مع كل طلب، ويتحقق منه Supabase (Third-party auth). يلزم أن يحمل كل حساب الصفة `role = "authenticated"`: أُضيفت للحسابات الموجودة مرة واحدة (`scripts/ensure-role-claims.mjs`)، ويحصل عليها الحساب الجديد عند أول دخول من الدالة `supabase/functions/firebase-role` (تتحقق من رمز Firebase نفسه، ولا تغيّر إلا حساب صاحبه، وتحافظ على صفاته الأخرى). تتصل الدالة بـ Google دون أي مفتاح دائم (Workload Identity Federation، وإعدادها في `scripts/setup/firebase-role.mjs`)، بحساب خدمة لا يملك إلا قراءة الحسابات وتعديلها. ويعيد الإجراء الساعي إضافتها لأي حساب ينقصه.
+- **الملفات (Storage)**:
 
-المشروع يتضمن Worker في `cloudflare/public-counts/`: يقرأ الملفات والإعلانات المعتمدة وآراء الزوار المعتمدة وإعلانات الواجهة وإعداداتها كل 30 دقيقة، ويحفظ نسخة في Workers KV ويستخرج الأعداد منها. تُنشر الحقول المدرجة صراحة فقط، دون جهات الاتصال أو مسارات الوثائق الخاصة أو التسجيلات الصوتية أو الآراء غير المعتمدة. لا تتضمن القوائم العامة الملفات الموقوفة أو إعلانات المساجد المغلقة. بالحجم الحالي (نحو 63 سجلاً في التحديث) يُتوقع نحو 3,024 قراءة يومياً، بالإضافة إلى تكاليف الاستعلامات والمحاولات الأخرى.
-
-التحديث ليس فورياً وتنتشر تغييرات KV بتأخير محتمل؛ يختفي الملف الموقوف أو المحذوف عادة خلال ساعة. يحتفظ Worker بآخر نسخة ناجحة عند تعذّر التحديث، ولا يعود الموقع إلى Firestore للقوائم العامة عند تعذّر الوصول للنسخة. لذلك قد يظل الملف ظاهراً لفترة أطول أثناء العطل، ولا يوجد حد مضمون لمدة بقائه؛ يلزم إصلاح التحديث أو إزالة النسخة عند الضرورة. لا يلزم تغيير DNS.
-
-لإعادة نشره من حساب Cloudflare المصرّح له:
-
-1. سجل الدخول وانشر Worker باستخدام مساحة KV المحددة في `cloudflare/public-counts/wrangler.jsonc`:
-   ```bash
-   npm exec --yes --package=wrangler@4.173.1 -- wrangler login
-   npm exec --yes --package=wrangler@4.173.1 -- wrangler deploy --config cloudflare/public-counts/wrangler.jsonc
-   ```
-2. تأكد أن `/v1/counts` يعيد الأعداد، وأن `/v1/home` و`/v1/catalog` يعيدان النسخة العامة بعد أول تحديث ناجح. قبل ذلك يعيدان HTTP 503؛ راقب أخطاء التحديث وحدود Worker وKV في لوحة Cloudflare.
-3. يستخدم نشر GitHub Pages هذا الرابط افتراضياً. لإيقاف استخدامه، اجعل متغير GitHub Actions المسمى `VITE_PUBLIC_COUNTS_URL` يساوي `off` وأعد النشر. للتجربة المحلية اضبط المتغير على رابط Worker قبل `npm run dev`؛ من دونه تُستخدم Firestore مباشرة.
-
-| المجموعة | المحتوى | من يقرأ |
+| الحاوية | المحتوى | من يقرأ |
 |---|---|---|
-| `admins/{uid}` | وثيقة فارغة تمنح صلاحية المدير | صاحبها فقط |
-| `users/{uid}` | الحساب والدور (`imam` / `mosque`) و`verified` | صاحبها والإدارة |
-| `imams/{uid}` | ملف الإمام العام (بدون أرقام) | الجميع بعد الموافقة |
-| `imamContacts/{id}` | هاتف الإمام وواتسابه وبريده | صاحبها والإدارة والمساجد الموثقة |
-| `mosques/{id}` | إعلان المسجد | الجميع بعد الموافقة |
-| `mosqueContacts/{id}` | بيانات تواصل المسجد | المستخدمون المسجلون |
-| `applications/{mosqueId}_{imamUid}` | طلبات الترشح | الإمام وصاحب المسجد والإدارة |
-| `messages/{id}` | الرسائل | الطرفان فقط |
-| `reports/{id}` | البلاغات | الإدارة فقط |
-| `feedback/{id}` | رسائل «راسل الإدارة» | الإدارة فقط |
-| `feedbackEmails/{id}` | ما أُرسل منها إلى البريد (يكتبه إجراء GitHub) | لا أحد من الموقع |
+| `photos` (عامة) | صور الأئمة والمساجد وصور إعلانات الواجهة، بأسماء عشوائية | من يعرف الرابط (يظهر فقط في السجلات المسموح له بقراءتها) |
+| `private-docs` | وثائق التأشيرة والشواهد | صاحبها والإدارة |
+| `recitations` | عيّنات التلاوة (MP3) | حسب اختيار الإمام: الجميع / الأعضاء / المساجد الموثقة، وصاحبها والإدارة |
+| `community` | صور منشورات الملتقى وملفات PDF | أعضاء الملتقى |
 
-**متى يصبح حساب المسجد موثقاً؟** عندما يوافق المدير على أول إعلان له. عندها تظهر له أرقام الأئمة **المعتمدين** فقط.
-ويُسحب التوثيق تلقائياً إذا رُفض أو حُذف آخر إعلان معتمد له.
+| الجدول | المحتوى | من يقرأ |
+|---|---|---|
+| `admins` | معرّفات المدراء (تُضاف من SQL Editor) | صاحبها فقط |
+| `users` | الحساب والدور و`verified` | صاحبها والإدارة |
+| `imams` / `imam_contacts` | ملف الإمام / أرقامه وبريده | الجميع بعد الموافقة / صاحبه والإدارة والمساجد الموثقة (للأئمة المعتمدين) |
+| `mosques` / `mosque_contacts` | إعلان المسجد / بيانات تواصله | الجميع بعد الموافقة / صاحبه والإدارة والأئمة المعتمدون |
+| `private_docs`, `recitations` | بيانات الوثائق والتلاوة (الملف في Storage) | كما في الحاويات أعلاه |
+| `applications` | طلبات الترشح | الإمام وصاحب المسجد والإدارة |
+| `messages` | الرسائل | الطرفان، والإدارة |
+| `reports`, `feedback` | البلاغات ورسائل «راسل الإدارة» | الإدارة فقط |
+| `testimonials` / `testimonial_contacts` | الآراء / وسيلة التواصل الخاصة بها | المعتمدة للجميع / الإدارة فقط |
+| `posts`, `post_comments`, `post_votes`, `post_poll_votes`, `media`, `files`, `saved_posts`, `notifications`, `community_settings` | الملتقى | الأئمة والإدارة (والتصويت والمحفوظات والإشعارات لصاحبها فقط) |
+| `visits`, `visitors`, `profile_stats` | الإحصائيات المجهولة | الإدارة فقط |
+| `announcements`, `site_settings` | إعلانات الواجهة | الجميع |
+| `job_state`, `welcomes`, `feedback_emails`, `mosque_announcements` | حالة الإجراءات المجدولة | لا أحد من الموقع (مفتاح الخدمة فقط) |
 
-## الانتقال التدريجي إلى Supabase
+العدّادات (الإعجابات والتعليقات والاستطلاعات)، وملخص التلاوة على ملف الإمام، وتوثيق حساب المسجد عند الموافقة على إعلانه، وتاريخ أول موافقة، وإشعارات التعليقات: كلها تحسبها قاعدة البيانات (triggers)، ولا يستطيع المستخدم تغييرها. واختبارات الصلاحيات في `tests/supabase-app-schema.test.mjs` (PGlite، دون شبكة) و`tests/integration/supabase-live.mjs` (على المشروع الحقيقي بحسابات تجريبية تُحذف بعد الاختبار).
 
-توجد مرحلة تجريبية للقوائم العامة في `supabase/migrations/20261215110000_public_catalog.sql`. تنشئ جدولين للأئمة والمساجد المنشورين فقط، مع سياسات قراءة عامة وقائمة حقول تمنع إدخال جهات الاتصال والوثائق الخاصة. هذا لا ينقل الحسابات أو الرسائل أو الملفات، ولا يغيّر الموقع المنشور.
+### الأسرار (GitHub → Settings → Secrets and variables → Actions)
 
-بعد تطبيق الترحيل على مشروع تجريبي فقط، يستورد `node scripts/import-public-catalog.mjs` نسخة عامة حديثة لا يزيد عمرها عن ساعة. يجب تزويد العملية بمتغيرات `PUBLIC_CATALOG_URL` (رابط `/v1/catalog`)، و`SUPABASE_URL`، و`SUPABASE_SECRET_KEY` من مخزن أسرار آمن؛ المفتاح سر إداري لا يوضع في الشيفرة أو المتصفح أو سجل الأوامر. يتم الاستبدال في معاملة واحدة، ويرفض الاستيراد النسخ القديمة والقوائم الفارغة افتراضياً؛ لا يستخدم `--allow-empty` إلا عندما يكون الفراغ مقصوداً.
+| السر | يستعمله |
+|---|---|
+| `SUPABASE_SECRET_KEY` | كل الإجراءات المجدولة (من Supabase → Project Settings → API Keys → Secret keys) |
+| `FIREBASE_TOKEN` | صفة Supabase للحسابات الجديدة (احتياطاً) وحذف حسابات Firebase بعد أسبوع المهلة |
+| `RESEND_API_KEY` | البريد |
 
-الاستيراد لقطة واحدة، وليس مزامنة تلقائية. لا تستخدم الجداول مصدراً للموقع قبل تنفيذ مزامنة موثوقة ومراجعة حذف البيانات واختبار الصلاحيات ونقل الحسابات. للاختبار المحلي دون حساب Supabase: `node --test tests/supabase-public-schema.test.mjs tests/import-public-catalog.test.mjs`.
+مفتاح Supabase العام (`sb_publishable_…`) ورابط المشروع في `src/config.ts`، وهما عامّان بطبيعتهما مثل إعدادات Firebase.
+
+### الإجراءات المجدولة والمراقبة
+- **كل ساعة** (`hourly-jobs.yml`): الترحيب، إعلان المساجد الجديدة، بريد «راسل الإدارة»، صفة Supabase للحسابات الجديدة، و**فحص الصحة** (`scripts/health-check.mjs`): يفشل — فيصلك بريد من GitHub — إذا لم تُجب الواجهة العامة، أو تعطلت دالة `firebase-role`، أو اقتربت قاعدة البيانات أو الملفات من حدود الخطة المجانية (500 ميغابايت و1 غيغابايت)، أو تأخر حذف حساب، أو بقي الموقع في وضع الصيانة.
+- **كل ليلة** (`daily-maintenance.yml`): حذف الملفات التي لم يعد يستعملها أي سجل منذ أسبوع؛ ويفشل إن نقص ملف يحتاجه سجل.
+- **النسخ الاحتياطية: غير مؤتمتة بعد** (مسألة مفتوحة: لا تُحفظ أي نسخة في هذا المستودع العام ولو مشفّرة). يمكن تشغيلها يدوياً إلى مكان خاص، انظر أدناه.
+- **كل يوم** (`purge-deleted-accounts.yml`): الحذف النهائي للحسابات بعد أسبوع المهلة (السجلات، ثم الملفات، ثم حساب Firebase).
+- لوحة Supabase: **Reports** و**Logs** (طلبات الواجهة، Storage، Realtime، Edge Functions) و**Usage** لاستهلاك الخطة.
+
+### الصيانة والنسخ الاحتياطية
+- **وضع الصيانة**: `node scripts/maintenance.mjs on|off|status` — يبقى الموقع يعرض كل شيء، ويرفض الحفظ برسالة «المنصة في صيانة قصيرة».
+- **نسخة يدوية**: `BACKUP_PASSPHRASE=… OUT_DIR=<مجلد خاص> node scripts/backup-supabase.mjs` (مع `SUPABASE_URL` و`SUPABASE_SECRET_KEY`)؛ لا تحفظها في المستودع.
+- **استرجاع نسخة**:
+  ```bash
+  node scripts/maintenance.mjs on
+  node scripts/restore-backup.mjs aemmah-backup-….bin --check     # فك التشفير والتحقق فقط
+  node scripts/restore-backup.mjs aemmah-backup-….bin --restore   # يستبدل كل البيانات والملفات بالنسخة
+  node scripts/maintenance.mjs off
+  ```
+  (المتغيرات: `SUPABASE_URL` و`SUPABASE_SECRET_KEY` و`BACKUP_PASSPHRASE`). جُرّب الاسترجاع فعلاً قبل الانتقال: حُذفت كل الرسائل وملف تلاوة ثم استُرجعت كاملة.
+
+### الانتقال من Firestore (مرة واحدة)
+الأدوات في `scripts/migration/`:
+1. `firestore-export.mjs`: نسخة كاملة من Firestore للقراءة فقط (نحو 3,200 قراءة)، في مجلد خاص (فيه بيانات شخصية: لا يُرفع ولا يُشارك، ويُحذف بعد الانتقال).
+2. `sync-to-supabase.mjs --export DIR`: يحوّل الوثائق إلى صفوف، ويخرج الصور والتسجيلات والوثائق (base64 داخل الوثائق) إلى Storage مع بصمة SHA-256، ويجعل الجداول مطابقة تماماً للنسخة في معاملة واحدة (الجديد والمعدّل والمحذوف)، ثم يقارن كل صف وكل ملف بعد التحميل. يمكن إعادته بلا ضرر؛ `--local` للتجربة على قاعدة محلية، `--verify-only` للمقارنة فقط.
+3. `cutover.mjs --check` ثم `--go`: يجمّد Firestore (القراءة كما كانت، الكتابة مرفوضة؛ `freeze-firestore-rules.mjs`)، ثم آخر نسخة وتحميلها والتحقق منها، ثم يغلق الاستيراد. بعدها يُدمج الفرع في `main` فينشر GitHub Pages الموقع الجديد. مدة التجميد: دقائق قليلة يبقى فيها الموقع للتصفح فقط.
+4. `--unfreeze` يلغي التجميد إن توقفت العملية.
+
+### الرجوع إلى Firestore (عند الحاجة)
+1. `node scripts/maintenance.mjs on` (لا كتابة في Supabase أثناء النسخ).
+2. `node scripts/migration/rollback-to-firestore.mjs --dry-run` ثم دون `--dry-run`: ينسخ كل ما في Supabase إلى Firestore (الملفات تعود داخل الوثائق كما كانت)، ولا يكتب إلا ما اختلف، ثم يتحقق أن Firestore صار مطابقاً لـ Supabase. (جُرّب التحويل العكسي على البيانات الحقيقية: 2,446 وثيقة و74 ملفاً دون أي فرق.)
+3. `node scripts/migration/cutover.mjs --unfreeze` (قواعد Firestore الأصلية)، ثم أعد `main` إلى آخر نسخة قبل الانتقال (`e0ee3ad`) لينشر GitHub Pages الموقع السابق.
+
 
 ## بنية المشروع
 
 ```
 src/
   App.tsx                 الحالة العامة والتنقل (روابط #/...)
-  firebase.ts             تهيئة Firebase
+  firebase.ts             تهيئة Firebase (تسجيل الدخول فقط)
+  supabase.ts             عميل Supabase (يرسل رمز Firebase مع كل طلب)
   lib/
     auth.ts               تسجيل الدخول وحالة المستخدم والمدير
-    db.ts                 كل القراءة والكتابة في Firestore وStorage
+    db.ts                 القراءة والكتابة في Supabase (الجداول والملفات)
+    live.ts               القوائم الحية (Realtime)
+    rows.ts, errors.ts    تحويل الصفوف والأخطاء إلى ما يستعمله الموقع
     image.ts              تصغير الصور قبل الحفظ
   components/             واجهات المستخدم
   types/index.ts          أنواع البيانات
   utils/helpers.ts        دوال مساعدة (روابط آمنة، تحقق من المدخلات…)
-firestore.rules           قواعد أمان قاعدة البيانات
-storage.rules             قواعد أمان الملفات
+supabase/migrations/      جداول قاعدة البيانات وصلاحياتها (RLS) والحاويات
+supabase/functions/       دالة firebase-role
+scripts/                  الإجراءات المجدولة، والترحيل، والنسخ الاحتياطية
+firestore.rules           قواعد Firestore (مجمّدة: قراءة فقط، بعد الانتقال)
 firebase.json             إعدادات النشر
 ```
 
@@ -255,7 +285,8 @@ firebase.json             إعدادات النشر
 - [ ] املأ بيانات الجهة المسؤولة في `src/components/PrivacyPage.tsx` (المتغير `OPERATOR`).
 - [x] بريد التواصل موحّد في `CONTACT_EMAIL` داخل `src/config.ts`، ويُستخدم في الفوتر وصفحات التواصل والخصوصية وشروط الاستخدام.
 - [ ] راجع سياسة الخصوصية (`#/privacy`) وشروط الاستخدام (`#/terms`) مع مختص قانوني في بلدك. في ألمانيا يلزم أيضاً **Impressum**.
-- [ ] انشر القواعد (تلقائياً عبر GitHub Actions أو `npm run deploy:rules`) وتأكد من تطبيقها.
+- [ ] أضف السر `SUPABASE_SECRET_KEY` في GitHub (انظر «الأسرار»).
+- [ ] قرّر طريقة النسخ الاحتياطية (`docs/open-issues.md`).
 - [ ] عيّن حساب المدير، ثم جرّب التسجيل كإمام ثم كمسجد بحسابين مختلفين.
 - [ ] اختر ترخيصاً للمشروع (LICENSE) إن كان المستودع عاماً.
 - [ ] أضف `aemmah.com` إلى **Authentication → Settings → Authorized domains**.

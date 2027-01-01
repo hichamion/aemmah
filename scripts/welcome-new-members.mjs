@@ -7,59 +7,33 @@
  * alerts.aemmah.com, replies to admin@aemmah.com) when there is an address. Run by .github/workflows/hourly-jobs.yml.
  *
  * Only imam profiles / mosque accounts created on or after SINCE get it, each one once: the job keeps
- * welcomes/{imamId} and welcomes/mosque-{uid} (an imam profile's id is its owner's uid; a mosque account can
- * also have an imam profile, hence the prefix), and how far it got in jobState/welcome-new-imams and
- * jobState/welcome-new-mosques (no website user can read or write either collection).
+ * welcomes "{imamId}" and "mosque-{uid}" (an imam profile's id is its owner's uid; a mosque account can
+ * also have an imam profile, hence the prefix), and how far it got in job_state 'welcome-new-imams' and
+ * 'welcome-new-mosques' (no website user can read or write either table).
  *
  * Environment:
- *   ACCESS_TOKEN    OAuth token with the cloud-platform scope (the emulators accept "owner")
- *   PROJECT_ID      Firebase project id
- *   DATABASE_ID     Firestore database id
+ *   SUPABASE_URL, SUPABASE_SECRET_KEY   the project and its secret key (the tables bypass row level security)
  *   SINCE           ISO date; imam profiles created before it are skipped (default 2026-12-01)
  *   MOSQUES_SINCE   ISO date; mosque accounts created before it are skipped (default 2026-12-01)
  *   RESEND_API_KEY  Resend API key; without it the e-mails wait («pending») until it is set
  *   MAIL_FROM       default «منصة أئمة <contact@alerts.aemmah.com>»
  *   REPLY_TO        default admin@aemmah.com
  *   DRY_RUN=1       only list who would get the message
- *   FIRESTORE_BASE  default https://firestore.googleapis.com   (emulator: http://127.0.0.1:8085)
  *   RESEND_BASE     default https://api.resend.com
  */
+import { pathToFileURL } from 'node:url';
+import { appendSummary, inList, supabaseAdmin } from './lib/admin-clients.mjs';
 
 const env = process.env;
-const TOKEN = env.ACCESS_TOKEN;
-const PROJECT = env.PROJECT_ID;
-const DATABASE = env.DATABASE_ID || '(default)';
 const SINCE = env.SINCE || '2026-12-01';
 const MOSQUES_SINCE = env.MOSQUES_SINCE || '2026-12-01';
 const DRY = env.DRY_RUN === '1';
-const FS = (env.FIRESTORE_BASE || 'https://firestore.googleapis.com').replace(/\/$/, '');
 const RESEND_KEY = env.RESEND_API_KEY;
 const FROM = env.MAIL_FROM || 'منصة أئمة <contact@alerts.aemmah.com>';
 const REPLY_TO = env.REPLY_TO || 'admin@aemmah.com';
 const RESEND = (env.RESEND_BASE || 'https://api.resend.com').replace(/\/$/, '');
 
-if (!TOKEN || !PROJECT) {
-  console.error('ACCESS_TOKEN and PROJECT_ID are required.');
-  process.exit(1);
-}
-
-const ROOT = `projects/${PROJECT}/databases/${DATABASE}/documents`;
-const headers = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json', 'x-goog-user-project': PROJECT };
-
-async function api(method, url, body) {
-  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  if (res.status === 404 && method === 'GET') return null;
-  const text = await res.text();
-  if (!res.ok) throw new Error(`${method} ${url} → ${res.status} ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : null;
-}
-
-const str = (v) => ({ stringValue: String(v) });
-const fields = (o) =>
-  Object.fromEntries(
-    Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? { arrayValue: { values: v.map(str) } } : typeof v === 'boolean' ? { booleanValue: v } : str(v)])
-  );
-const get = (doc, k) => doc.fields?.[k]?.stringValue ?? '';
+let db; // supabaseAdmin(), created by main() (the texts below are also imported by the tests)
 
 /** Name without a leading «الشيخ» (the message adds it). */
 const shortName = (n) => (n || '').trim().replace(/^الشيخ\s+/, '');
@@ -107,10 +81,9 @@ ${GUIDE_URL.mosque}
 إدارة منصة أئمة — aemmah.com`;
 
 /**
- * Where the last run got to: jobState/welcome-new-imams.createdAt (and …-mosques). Each run only reads what was
- * created from a day before that point on, so a run with nothing new costs a few reads however many members
- * there are (the free Firestore plan allows 50,000 reads a day for the whole site). createdAt comes from the
- * member's clock, hence the day of overlap; welcomes/… keeps anyone from being welcomed twice.
+ * Where the last run got to: job_state 'welcome-new-imams'.createdAt (and …-mosques). Each run only reads what was
+ * created from a day before that point on. The day of overlap covers rows written late; welcomes keeps anyone
+ * from being welcomed twice.
  */
 const OVERLAP_MS = 24 * 60 * 60 * 1000;
 
@@ -123,15 +96,15 @@ const SITE_URL = 'https://aemmah.com/';
 const LOGO_URL = 'https://aemmah.com/icon-192.png';
 
 async function accountEmail(uid) {
-  const user = uid ? await api('GET', `${FS}/v1/${ROOT}/users/${uid}`) : null;
-  const u = user ? get(user, 'email').trim() : '';
+  const user = uid ? await db.one('users', `select=email&uid=eq.${encodeURIComponent(uid)}`) : null;
+  const u = (user?.email || '').trim();
   return isEmail(u) ? u : '';
 }
 
 /** The contact e-mail of the imam's profile, else the e-mail of the account (none for phone sign-ins). */
 async function imamEmail(id, ownerUid) {
-  const contact = await api('GET', `${FS}/v1/${ROOT}/imamContacts/${id}`);
-  const c = contact ? get(contact, 'email').trim() : '';
+  const contact = await db.one('imam_contacts', `select=email&imam_id=eq.${encodeURIComponent(id)}`);
+  const c = (contact?.email || '').trim();
   if (isEmail(c)) return c;
   return accountEmail(ownerUid);
 }
@@ -140,17 +113,9 @@ async function imamEmail(id, ownerUid) {
 async function mosqueEmail(uid) {
   const u = await accountEmail(uid);
   if (u) return u;
-  const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
-    structuredQuery: {
-      from: [{ collectionId: 'mosques' }],
-      where: { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: str(uid) } },
-      limit: 5,
-    },
-  });
-  for (const r of out || []) {
-    if (!r.document) continue;
-    const contact = await api('GET', `${FS}/v1/${ROOT}/mosqueContacts/${r.document.name.split('/').pop()}`);
-    const c = contact ? get(contact, 'email').trim() : '';
+  const contacts = await db.select('mosque_contacts', `select=email&owner_uid=eq.${encodeURIComponent(uid)}&limit=5`);
+  for (const contact of contacts) {
+    const c = (contact.email || '').trim();
     if (isEmail(c)) return c;
   }
   return '';
@@ -175,7 +140,7 @@ const KINDS = {
     button: ['تصفّحوا الأئمة المتاحين', 'https://aemmah.com/#/imams'],
   },
 };
-const kindOf = (w) => (get(w, 'kind') === 'mosque' ? 'mosque' : 'imam');
+const kindOf = (w) => (w.kind === 'mosque' ? 'mosque' : 'imam');
 
 /** The welcome text as HTML: «•» lines become a list, links become links, the others paragraphs. */
 export function welcomeHtml(name, kind = 'imam') {
@@ -228,7 +193,7 @@ async function sendEmail(id, to, name, kind) {
   const K = KINDS[kind];
   const res = await fetch(`${RESEND}/emails`, {
     method: 'POST',
-    // Same key for 24 h → Resend sends it only once, even if the job is retried before welcomes/{id} is updated.
+    // Same key for 24 h → Resend sends it only once, even if the job is retried before its welcomes row is updated.
     headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `welcome-${id}` },
     body: JSON.stringify({
       from: FROM,
@@ -245,18 +210,11 @@ async function sendEmail(id, to, name, kind) {
 }
 
 /**
- * Sends the e-mails still waiting (welcomes/{id}.email == "pending"): new ones from this run, and any that failed
- * before. Imams welcomed before the e-mail existed have no «email» field and never get one.
+ * Sends the e-mails still waiting (welcomes.email = 'pending'): new ones from this run, and any that failed
+ * before. Imams welcomed before the e-mail existed have no «email» value and never get one.
  */
 async function sendPendingEmails() {
-  const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
-    structuredQuery: {
-      from: [{ collectionId: 'welcomes' }],
-      where: { fieldFilter: { field: { fieldPath: 'email' }, op: 'EQUAL', value: str('pending') } },
-      limit: 50,
-    },
-  });
-  const pending = (out || []).filter((r) => r.document).map((r) => r.document);
+  const pending = await db.select('welcomes', 'select=*&email=eq.pending&order=id&limit=50');
   let emailed = 0;
   let failed = 0;
   if (pending.length && (DRY || !RESEND_KEY)) {
@@ -264,23 +222,21 @@ async function sendPendingEmails() {
     return { emailed, failed };
   }
   for (const w of pending) {
-    const id = w.name.split('/').pop();
     const kind = kindOf(w);
-    const mark = (o) =>
-      api('PATCH', `${FS}/v1/${ROOT}/welcomes/${id}?${Object.keys(o).map((k) => `updateMask.fieldPaths=${k}`).join('&')}`, { fields: fields(o) });
+    const mark = (o) => db.update('welcomes', `id=eq.${encodeURIComponent(w.id)}`, o);
     try {
-      const to = await KINDS[kind].email(id, get(w, 'ownerUid'));
+      const to = await KINDS[kind].email(w.id, w.owner_uid);
       if (!to) {
         await mark({ email: 'none' }); // the e-mail was removed meanwhile
         continue;
       }
-      const emailId = await sendEmail(id, to, get(w, 'name'), kind);
-      await mark({ email: 'sent', emailId, emailedAt: new Date().toISOString() });
-      console.log(`  e-mail → ${get(w, 'name')} (${kind} ${id})`);
+      const emailId = await sendEmail(w.id, to, w.name || '', kind);
+      await mark({ email: 'sent', email_id: emailId, emailed_at: new Date().toISOString() });
+      console.log(`  e-mail → ${w.name} (${kind} ${w.id})`);
       emailed++;
     } catch (e) {
       // Stays «pending»: tried again on the next run.
-      console.error(`  e-mail failed for ${id}: ${e.message}`);
+      console.error(`  e-mail failed for ${w.id}: ${e.message}`);
       failed++;
     }
   }
@@ -289,80 +245,66 @@ async function sendPendingEmails() {
 
 /**
  * Welcomes, once each, the members created since the saved position:
- *  imam    → imams/{uid} profiles (welcomed when the profile exists, it is what the message is about);
- *  mosque  → users/{uid} accounts with role «mosque» (welcomed at registration, before they post anything).
+ *  imam    → imam profiles (welcomed when the profile exists, it is what the message is about);
+ *  mosque  → accounts with role «mosque» (welcomed at registration, before they post anything).
  */
 async function welcomeNew(kind) {
   const startedAt = new Date().toISOString();
-  const STATE = `${FS}/v1/${ROOT}/jobState/welcome-new-${kind}s`;
+  const STATE = `welcome-new-${kind}s`;
   const since = kind === 'imam' ? SINCE : MOSQUES_SINCE;
-  const state = await api('GET', STATE);
-  const saved = state ? get(state, 'createdAt') : '';
+  const saved = (await db.state(STATE))?.createdAt || '';
   const dayBefore = saved ? new Date(Date.parse(saved) - OVERLAP_MS).toISOString() : '';
   const from = dayBefore > since ? dayBefore : since;
-  const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
-    structuredQuery: {
-      from: [{ collectionId: kind === 'imam' ? 'imams' : 'users' }],
-      where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: str(from) } },
-      orderBy: [{ field: { fieldPath: 'createdAt' } }],
-    },
-  });
-  const docs = (out || []).filter((r) => r.document).map((r) => r.document);
+  const docs = kind === 'imam'
+    ? await db.select('imams', `select=id,owner_uid,name,created_at&created_at=gte.${encodeURIComponent(from)}&order=created_at`)
+    : await db.select('users', `select=uid,display_name,created_at&role=eq.mosque&deletion_requested_at=is.null&created_at=gte.${encodeURIComponent(from)}&order=created_at`);
+  const ids = docs.map((d) => (kind === 'imam' ? d.id : `mosque-${d.uid}`));
+  const done = new Set(ids.length ? (await db.select('welcomes', `select=id&id=${encodeURIComponent(inList(ids))}`)).map((w) => w.id) : []);
   let sent = 0;
-  for (const d of docs) {
-    const docId = d.name.split('/').pop();
-    const id = kind === 'imam' ? docId : `mosque-${docId}`;
-    // Imam profiles carry their owner; mosque accounts are the user document itself (only role «mosque»;
-    // filtered here rather than in the query, which would need a composite index).
-    if (kind === 'mosque' && (get(d, 'role') !== 'mosque' || get(d, 'deletionRequestedAt'))) continue;
-    const owner = kind === 'imam' ? get(d, 'ownerUid') : docId;
-    const name = get(d, kind === 'imam' ? 'name' : 'displayName');
+  for (const [i, d] of docs.entries()) {
+    const id = ids[i];
+    if (done.has(id)) continue; // already welcomed
+    const owner = kind === 'imam' ? d.owner_uid : d.uid;
+    const name = (kind === 'imam' ? d.name : d.display_name) || '';
     if (!owner) continue;
-    if (await api('GET', `${FS}/v1/${ROOT}/welcomes/${id}`)) continue; // already welcomed
     const to = await KINDS[kind].email(id, owner);
     console.log(`${DRY ? '[dry run] ' : ''}welcome ${kind} → ${name} (${id})${to ? ' + e-mail' : ''}`);
     if (DRY) continue;
     const now = new Date().toISOString();
-    await api('POST', `${FS}/v1/${ROOT}/messages`, {
-      fields: fields({
-        participants: ['admin', owner],
-        senderUid: 'admin',
-        senderType: 'admin',
-        senderName: 'إدارة منصة أئمة',
-        receiverUid: owner,
-        receiverType: kind,
-        receiverName: name,
-        subject: KINDS[kind].subject,
-        content: KINDS[kind].text(name),
-        sentAt: now,
-        isRead: false,
-        category: 'admin_alert',
-        ...(kind === 'imam' ? { relatedImamId: docId } : {}),
-      }),
-    });
-    await api('PATCH', `${FS}/v1/${ROOT}/welcomes/${id}`, {
-      fields: fields({ kind, sentAt: now, ownerUid: owner, name, email: to ? 'pending' : 'none' }),
-    });
+    await db.insert('messages', [{
+      participants: ['admin', owner],
+      sender_uid: 'admin',
+      sender_type: 'admin',
+      sender_name: 'إدارة منصة أئمة',
+      receiver_uid: owner,
+      receiver_type: kind,
+      receiver_name: name,
+      subject: KINDS[kind].subject,
+      content: KINDS[kind].text(name),
+      sent_at: now,
+      is_read: false,
+      category: 'admin_alert',
+      ...(kind === 'imam' ? { related_imam_id: d.id } : {}),
+    }]);
+    await db.upsert('welcomes', [{ id, kind, sent_at: now, owner_uid: owner, name, email: to ? 'pending' : 'none' }]);
     sent++;
   }
   // Errors above stop the run before this point, so the position only moves when everyone was handled;
-  // never past now, in case a member's clock is ahead.
-  const newest = docs.length ? get(docs[docs.length - 1], 'createdAt') : '';
-  const next = newest < startedAt ? newest : startedAt;
-  if (!DRY && next > saved) await api('PATCH', STATE, { fields: fields({ createdAt: next, updatedAt: startedAt }) });
+  // never past now.
+  const newest = docs.length ? new Date(docs[docs.length - 1].created_at).toISOString() : '';
+  const next = newest && newest < startedAt ? newest : startedAt;
+  if (!DRY && next > saved) await db.saveState(STATE, { createdAt: next, updatedAt: startedAt });
   return `${sent} ${kind} welcome(s) ${DRY ? 'would be ' : ''}sent (${docs.length} read since ${from})`;
 }
 
 async function main() {
+  db = supabaseAdmin();
   const lines = [await welcomeNew('imam'), await welcomeNew('mosque')];
   const { emailed, failed } = await sendPendingEmails();
   const line = `${lines.join('; ')}; ${emailed} by e-mail${failed ? `, ${failed} e-mail(s) failed` : ''}.`;
   console.log(line);
-  if (env.GITHUB_STEP_SUMMARY) {
-    const { appendFileSync } = await import('node:fs');
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Welcome messages\n${line}\n`);
-  }
+  await appendSummary(`### Welcome messages\n${line}`);
   if (failed) process.exit(1);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e.message); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e.message); process.exit(1); });

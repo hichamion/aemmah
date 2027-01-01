@@ -1,22 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  orderBy,
-  limit,
-  query,
-  runTransaction,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
-import { db } from '../firebase';
+import { useEffect, useState } from 'react';
+import { supabase } from '../supabase';
 import { compressImage } from './image';
+import { dataUrlToBlob, randomName, removeObjects, uploadObject } from './db';
+import { maybe, must } from './errors';
+import { fromRow, fromRows, Row, toRow } from './rows';
+import { subscribeLive } from './live';
 import {
   CommunityNotification,
   CommunityPost,
@@ -28,10 +16,9 @@ import {
 } from '../types/community';
 import { t } from '../i18n';
 
-const now = () => new Date().toISOString();
 
 // ---------------------------------------------------------------------------
-// Defaults (an admin can change them in communitySettings/main)
+// Defaults (an admin can change them in community_settings)
 // ---------------------------------------------------------------------------
 
 export const POST_TYPES: { value: PostType; label: string; icon: string }[] = [
@@ -115,13 +102,20 @@ export function templateFor(settings: CommunitySettings, type: PostType): PostTe
 // Live data
 // ---------------------------------------------------------------------------
 
+const toSettings = (row: Row | null): CommunitySettings => {
+  if (!row) return DEFAULT_SETTINGS;
+  const { extra, ...rest } = fromRow<Partial<CommunitySettings> & { extra?: Record<string, unknown> }>(row);
+  return { ...DEFAULT_SETTINGS, ...(extra ?? {}), ...rest };
+};
+
 export function useCommunitySettings(enabled: boolean): CommunitySettings {
   const [settings, setSettings] = useState<CommunitySettings>(DEFAULT_SETTINGS);
   useEffect(() => {
     if (!enabled) return;
-    return onSnapshot(
-      doc(db, 'communitySettings', 'main'),
-      (snap) => setSettings({ ...DEFAULT_SETTINGS, ...(snap.exists() ? (snap.data() as Partial<CommunitySettings>) : {}) }),
+    return subscribeLive(
+      [{ table: 'community_settings' }],
+      async () => toSettings(await maybe(supabase.from('community_settings').select('*').eq('id', 'main').maybeSingle())),
+      setSettings,
       (err) => console.warn('[community settings]', err)
     );
   }, [enabled]);
@@ -129,13 +123,17 @@ export function useCommunitySettings(enabled: boolean): CommunitySettings {
 }
 
 export async function saveCommunitySettings(patch: Partial<CommunitySettings>) {
-  await setDoc(doc(db, 'communitySettings', 'main'), patch, { merge: true });
+  await must(supabase.from('community_settings').upsert({ id: 'main', ...toRow(patch) }));
 }
+
+const toPost = (row: Row): CommunityPost => {
+  const post = fromRow<CommunityPost>(row);
+  return { ...post, publishedAt: post.publishedAt ?? '', poll: post.poll ?? null };
+};
 
 /** Published posts and the viewer's drafts. */
 export function useCommunityPosts(uid: string | null, enabled: boolean) {
-  const [published, setPublished] = useState<CommunityPost[]>([]);
-  const [mine, setMine] = useState<CommunityPost[]>([]);
+  const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -144,29 +142,21 @@ export function useCommunityPosts(uid: string | null, enabled: boolean) {
       setLoading(false);
       return;
     }
-    const map = (snap: { docs: { id: string; data: () => unknown }[] }) =>
-      snap.docs.map((d) => ({ ...(d.data() as CommunityPost), id: d.id }));
-    const onErr = (err: Error) => {
-      console.error('[posts]', err);
-      setError((err as { code?: string }).code || err.message);
-      setLoading(false);
-    };
-    const u1 = onSnapshot(query(collection(db, 'posts'), where('status', '==', 'published')), (s) => {
-      setPublished(map(s));
-      setLoading(false);
-    }, onErr);
-    const u2 = onSnapshot(query(collection(db, 'posts'), where('authorUid', '==', uid), where('status', '==', 'draft')), (s) => setMine(map(s)), onErr);
-    return () => {
-      u1();
-      u2();
-    };
+    return subscribeLive(
+      [{ table: 'posts' }],
+      async () =>
+        (await must(supabase.from('posts').select('*').or(`status.eq.published,and(author_uid.eq.${uid},status.eq.draft)`))).map(toPost),
+      (items) => {
+        setPosts(items);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('[posts]', err);
+        setError((err as { code?: string }).code || err.message);
+        setLoading(false);
+      }
+    );
   }, [uid, enabled]);
-
-  const posts = useMemo(() => {
-    const byId = new Map<string, CommunityPost>();
-    [...published, ...mine].forEach((p) => byId.set(p.id, p));
-    return Array.from(byId.values());
-  }, [published, mine]);
 
   return { posts, loading, error };
 }
@@ -175,39 +165,92 @@ export function useComments(postId: string | null) {
   const [comments, setComments] = useState<PostComment[]>([]);
   useEffect(() => {
     if (!postId) return;
-    return onSnapshot(
-      collection(db, 'posts', postId, 'comments'),
-      (s) => setComments(s.docs.map((d) => ({ ...(d.data() as PostComment), id: d.id })).sort((a, b) => a.createdAt.localeCompare(b.createdAt))),
+    return subscribeLive(
+      [{ table: 'post_comments', filter: `post_id=eq.${postId}` }],
+      async () => fromRows<PostComment>(await must(supabase.from('post_comments').select('*').eq('post_id', postId).order('created_at'))),
+      setComments,
       (err) => console.warn('[comments]', err)
     );
   }, [postId]);
   return comments;
 }
 
-/** The viewer's own like (1) / dislike (-1) / none (0) on a post. Others' votes are never readable. */
-export function useMyVote(postId: string, uid: string | null) {
-  const [vote, setVote] = useState(0);
+/**
+ * The viewer's own votes (like / dislike and poll choice), one live query for all posts shown: post id → value.
+ * Votes are not in the Realtime publication (a deletion would reveal who voted); live_signals says when they changed.
+ * Others' votes are never readable; the counters on the posts are kept by the database.
+ */
+type VoteStore = { uid: string; votes: Map<string, number>; poll: Map<string, number>; listeners: Set<() => void>; stop: () => void };
+let voteStore: VoteStore | null = null;
+function useVoteStore(uid: string | null) {
+  const [, setTick] = useState(0);
   useEffect(() => {
     if (!uid) return;
-    return onSnapshot(doc(db, 'posts', postId, 'votes', uid), (s) => setVote(s.exists() ? (s.data().value as number) : 0), () => {});
-  }, [postId, uid]);
-  return vote;
+    if (!voteStore || voteStore.uid !== uid) {
+      voteStore?.stop();
+      const store: VoteStore = { uid, votes: new Map(), poll: new Map(), listeners: new Set(), stop: () => {} };
+      const notify = () => store.listeners.forEach((l) => l());
+      const a = subscribeLive(
+        [{ table: 'live_signals', filter: `uid=eq.${uid}` }],
+        async () => must(supabase.from('post_votes').select('post_id, value').eq('uid', uid)),
+        (rows) => {
+          store.votes = new Map(rows.map((r) => [r.post_id as string, r.value as number]));
+          notify();
+        },
+        () => {}
+      );
+      const b = subscribeLive(
+        [{ table: 'live_signals', filter: `uid=eq.${uid}` }],
+        async () => must(supabase.from('post_poll_votes').select('post_id, option').eq('uid', uid)),
+        (rows) => {
+          store.poll = new Map(rows.map((r) => [r.post_id as string, r.option as number]));
+          notify();
+        },
+        () => {}
+      );
+      store.stop = () => {
+        a();
+        b();
+      };
+      voteStore = store;
+    }
+    const store = voteStore;
+    const listener = () => setTick((n) => n + 1);
+    store.listeners.add(listener);
+    return () => {
+      store.listeners.delete(listener);
+      // Keep the subscription while another component still uses it.
+      setTimeout(() => {
+        if (voteStore === store && !store.listeners.size) {
+          store.stop();
+          voteStore = null;
+        }
+      }, 1000);
+    };
+  }, [uid]);
+  return uid && voteStore?.uid === uid ? voteStore : null;
+}
+
+/** The viewer's own like (1) / dislike (-1) / none (0) on a post. */
+export function useMyVote(postId: string, uid: string | null) {
+  return useVoteStore(uid)?.votes.get(postId) ?? 0;
 }
 
 export function useMyPollVote(postId: string, uid: string | null, enabled: boolean) {
-  const [option, setOption] = useState(-1);
-  useEffect(() => {
-    if (!uid || !enabled) return;
-    return onSnapshot(doc(db, 'posts', postId, 'pollVotes', uid), (s) => setOption(s.exists() ? (s.data().option as number) : -1), () => {});
-  }, [postId, uid, enabled]);
-  return option;
+  const store = useVoteStore(enabled ? uid : null);
+  return store?.poll.get(postId) ?? -1;
 }
 
 export function useSaved(uid: string | null, enabled: boolean) {
   const [saved, setSaved] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (!uid || !enabled) return;
-    return onSnapshot(collection(db, 'users', uid, 'saved'), (s) => setSaved(new Set(s.docs.map((d) => d.id))), () => {});
+    return subscribeLive(
+      [{ table: 'live_signals', filter: `uid=eq.${uid}` }], // saved_posts is not in the Realtime publication
+      async () => new Set((await must(supabase.from('saved_posts').select('post_id').eq('uid', uid))).map((r) => r.post_id as string)),
+      setSaved,
+      () => {}
+    );
   }, [uid, enabled]);
   return saved;
 }
@@ -219,11 +262,14 @@ export function useNotifications(uid: string | null, enabled: boolean, mode: 'un
       setItems([]);
       return;
     }
-    return onSnapshot(
-      mode === 'unread'
-        ? query(collection(db, 'users', uid, 'notifications'), where('read', '==', false))
-        : query(collection(db, 'users', uid, 'notifications'), orderBy('createdAt', 'desc'), limit(historyLimit)),
-      (s) => setItems(s.docs.map((d) => ({ ...(d.data() as CommunityNotification), id: d.id })).sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
+    return subscribeLive(
+      [{ table: 'notifications', filter: `uid=eq.${uid}` }],
+      async () => {
+        const q = supabase.from('notifications').select('*').eq('uid', uid);
+        const rows = await must(mode === 'unread' ? q.eq('read', false) : q.order('created_at', { ascending: false }).limit(historyLimit));
+        return fromRows<CommunityNotification>(rows).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      },
+      setItems,
       (error) => console.error('[notifications]', error)
     );
   }, [uid, enabled, mode, historyLimit]);
@@ -231,16 +277,16 @@ export function useNotifications(uid: string | null, enabled: boolean, mode: 'un
 }
 
 // ---------------------------------------------------------------------------
-// Media (images and PDFs are stored in Firestore: Cloud Storage is not enabled for this project)
+// Media: post images and PDF attachments in the private "community" bucket (members only)
 // ---------------------------------------------------------------------------
 
 export const MAX_POST_IMAGES = 6;
 export const MAX_POST_FILES = 3;
 export const MAX_PDF_BYTES = 2 * 1024 * 1024;
-const CHUNK = 700_000; // base64 characters per chunk document
 
 const mediaCache = new Map<string, string>();
 
+/** A post image: a local address of the downloaded picture ('' if it cannot be shown). */
 export function useMediaImage(id: string | null) {
   const [src, setSrc] = useState<string | null>(id ? mediaCache.get(id) ?? null : null);
   useEffect(() => {
@@ -249,11 +295,15 @@ export function useMediaImage(id: string | null) {
       return;
     }
     let cancelled = false;
-    getDoc(doc(db, 'media', id))
-      .then((s) => {
-        const data = s.exists() ? (s.data().data as string) : '';
-        mediaCache.set(id, data);
-        if (!cancelled) setSrc(data);
+    (async () => {
+      const row = await maybe(supabase.from('media').select('storage_path, mime').eq('id', id).maybeSingle());
+      if (!row) return '';
+      const blob = await must(supabase.storage.from('community').download(row.storage_path));
+      return URL.createObjectURL(new Blob([blob], { type: row.mime }));
+    })()
+      .then((url) => {
+        mediaCache.set(id, url);
+        if (!cancelled) setSrc(url);
       })
       .catch(() => {});
     return () => {
@@ -273,10 +323,12 @@ export async function prepareImages(files: File[]): Promise<string[]> {
 async function uploadImages(dataUrls: string[], uid: string): Promise<string[]> {
   const ids: string[] = [];
   for (const data of dataUrls) {
-    const ref = doc(collection(db, 'media'));
-    await setDoc(ref, { ownerUid: uid, data, createdAt: now() });
-    mediaCache.set(ref.id, data);
-    ids.push(ref.id);
+    const blob = await dataUrlToBlob(data);
+    const mime = ['image/png', 'image/webp'].includes(blob.type) ? blob.type : 'image/jpeg';
+    const path = await uploadObject('community', `images/${uid}/${randomName()}.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'}`, blob, mime);
+    const row = await must(supabase.from('media').insert({ owner_uid: uid, storage_path: path, mime, size: blob.size }).select('id').single());
+    mediaCache.set(row.id, URL.createObjectURL(blob));
+    ids.push(row.id);
   }
   return ids;
 }
@@ -287,38 +339,19 @@ export function checkPdf(file: File): string | null {
   return null;
 }
 
-async function fileToBase64(file: File): Promise<string> {
-  const url = await new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = reject;
-    r.readAsDataURL(file);
-  });
-  return url.slice(url.indexOf(',') + 1);
-}
-
 async function uploadPdf(file: File, uid: string): Promise<PostFile> {
-  const b64 = await fileToBase64(file);
-  const chunks = Array.from({ length: Math.ceil(b64.length / CHUNK) }, (_, i) => b64.slice(i * CHUNK, (i + 1) * CHUNK));
-  const ref = doc(collection(db, 'files'));
-  const batch = writeBatch(db);
-  batch.set(ref, { ownerUid: uid, name: file.name.slice(0, 150), size: file.size, chunkCount: chunks.length, mime: 'application/pdf', createdAt: now() });
-  chunks.forEach((data, i) => batch.set(doc(db, 'files', ref.id, 'chunks', String(i)), { data }));
-  await batch.commit();
-  return { id: ref.id, name: file.name.slice(0, 150), size: file.size };
+  const name = file.name.slice(0, 150);
+  const path = await uploadObject('community', `files/${uid}/${randomName()}.pdf`, new Blob([file], { type: 'application/pdf' }), 'application/pdf');
+  const row = await must(supabase.from('files').insert({ owner_uid: uid, name, size: file.size, mime: 'application/pdf', storage_path: path }).select('id').single());
+  return { id: row.id, name, size: file.size };
 }
 
-/** Rebuilds a PDF from its chunks and opens / downloads it. */
+/** Downloads a PDF attachment and opens it. */
 export async function openPdf(f: PostFile) {
-  const meta = await getDoc(doc(db, 'files', f.id));
-  if (!meta.exists()) throw new Error('missing');
-  const n = meta.data().chunkCount as number;
-  const parts = await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, 'files', f.id, 'chunks', String(i)))));
-  const b64 = parts.map((p) => (p.data()?.data as string) || '').join('');
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const meta = await maybe(supabase.from('files').select('storage_path').eq('id', f.id).maybeSingle());
+  if (!meta) throw new Error('missing');
+  const blob = await must(supabase.storage.from('community').download(meta.storage_path));
+  const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = /\.pdf$/i.test(f.name) ? f.name.replace(/[^\w.\-]+/g, '_') : 'document.pdf';
@@ -330,15 +363,12 @@ export async function openPdf(f: PostFile) {
 }
 
 async function deleteMedia(imageIds: string[], files: PostFile[]) {
-  await Promise.all([
-    ...imageIds.map((id) => deleteDoc(doc(db, 'media', id)).catch(() => {})),
-    ...files.map(async (f) => {
-      const meta = await getDoc(doc(db, 'files', f.id)).catch(() => null);
-      const n = (meta?.data()?.chunkCount as number) || 0;
-      await Promise.all(Array.from({ length: n }, (_, i) => deleteDoc(doc(db, 'files', f.id, 'chunks', String(i))).catch(() => {})));
-      await deleteDoc(doc(db, 'files', f.id)).catch(() => {});
-    }),
+  const fileIds = files.map((f) => f.id);
+  const [images, pdfs] = await Promise.all([
+    imageIds.length ? must(supabase.from('media').delete().in('id', imageIds).select('storage_path')).catch(() => []) : [],
+    fileIds.length ? must(supabase.from('files').delete().in('id', fileIds).select('storage_path')).catch(() => []) : [],
   ]);
+  await removeObjects([...images, ...pdfs].map((r) => ({ bucket: 'community', path: r.storage_path as string })));
 }
 
 // ---------------------------------------------------------------------------
@@ -372,6 +402,7 @@ export async function savePost(params: {
   const files = [...draft.keepFiles, ...uploaded].slice(0, MAX_POST_FILES);
   const options = draft.type === 'poll' ? draft.pollOptions.map((o) => o.trim()).filter(Boolean).slice(0, 6) : [];
 
+  // Publication date, counters and (when the options change) the poll totals are set by the database.
   const content = {
     type: draft.type,
     category: draft.category,
@@ -381,101 +412,66 @@ export async function savePost(params: {
     files,
     poll: options.length >= 2 ? { options } : null,
     status,
-    updatedAt: now(),
-    publishedAt: status === 'published' ? existing?.publishedAt || now() : '',
   };
 
   if (existing) {
     const removedImages = existing.images.filter((id) => !images.includes(id));
     const removedFiles = existing.files.filter((f) => !files.some((x) => x.id === f.id));
-    // Poll totals restart only if the options themselves changed.
-    const sameOptions = JSON.stringify(existing.poll?.options || []) === JSON.stringify(options);
-    await updateDoc(doc(db, 'posts', existing.id), {
-      ...content,
-      ...(sameOptions ? {} : { pollCounts: options.map(() => 0) }),
-    });
+    await must(supabase.from('posts').update(content).eq('id', existing.id));
     await deleteMedia(removedImages, removedFiles);
     return existing.id;
   }
 
-  const ref = doc(collection(db, 'posts'));
-  await setDoc(ref, {
+  const row = await must(supabase.from('posts').insert({
     ...content,
-    pollCounts: options.map(() => 0),
-    authorUid: author.uid,
-    authorName: author.name.slice(0, 150),
-    authorImamId: author.imamId,
-    pinned: false,
-    inLibrary: false,
-    libraryCategory: '',
-    likeCount: 0,
-    dislikeCount: 0,
-    commentCount: 0,
-    lastCommentId: '',
-    createdAt: now(),
-  });
-  return ref.id;
+    author_uid: author.uid,
+    author_name: author.name.slice(0, 150),
+    author_imam_id: author.imamId,
+  }).select('id').single());
+  return row.id;
 }
 
 export async function deletePost(post: CommunityPost) {
-  await deleteDoc(doc(db, 'posts', post.id));
+  await must(supabase.from('posts').delete().eq('id', post.id));
   await deleteMedia(post.images, post.files);
 }
 
 /** Admin: pin, or put in / take out of the shared library. */
 export async function moderatePost(post: CommunityPost, patch: Partial<Pick<CommunityPost, 'pinned' | 'inLibrary' | 'libraryCategory'>>) {
-  await updateDoc(doc(db, 'posts', post.id), patch);
+  await must(supabase.from('posts').update(toRow(patch)).eq('id', post.id));
 }
 
 // ---------------------------------------------------------------------------
-// Reactions (one vote per member, counters kept consistent by the security rules)
+// Reactions (one vote per member; the counters on the post follow the vote rows, kept by the database)
 // ---------------------------------------------------------------------------
 
 /** value: 1 like, -1 dislike. Clicking the same value again removes the vote. */
 export async function vote(postId: string, uid: string, value: 1 | -1) {
-  await runTransaction(db, async (tx) => {
-    const postRef = doc(db, 'posts', postId);
-    const voteRef = doc(db, 'posts', postId, 'votes', uid);
-    const [p, v] = await Promise.all([tx.get(postRef), tx.get(voteRef)]);
-    if (!p.exists()) return;
-    const before = v.exists() ? (v.data().value as number) : 0;
-    const after = before === value ? 0 : value;
-    const likeCount = (p.data().likeCount as number) + (after === 1 ? 1 : 0) - (before === 1 ? 1 : 0);
-    const dislikeCount = (p.data().dislikeCount as number) + (after === -1 ? 1 : 0) - (before === -1 ? 1 : 0);
-    if (after === 0) tx.delete(voteRef);
-    else tx.set(voteRef, { value: after });
-    tx.update(postRef, { likeCount, dislikeCount });
-  });
+  const current = await maybe(supabase.from('post_votes').select('value').eq('post_id', postId).eq('uid', uid).maybeSingle());
+  if (current?.value === value) await must(supabase.from('post_votes').delete().eq('post_id', postId).eq('uid', uid));
+  else await must(supabase.from('post_votes').upsert({ post_id: postId, uid, value }));
 }
 
 /** Picks a poll option; picking the same one again withdraws the vote. */
 export async function votePoll(postId: string, uid: string, option: number) {
-  await runTransaction(db, async (tx) => {
-    const postRef = doc(db, 'posts', postId);
-    const voteRef = doc(db, 'posts', postId, 'pollVotes', uid);
-    const [p, v] = await Promise.all([tx.get(postRef), tx.get(voteRef)]);
-    if (!p.exists()) return;
-    const counts = [...((p.data().pollCounts as number[]) || [])];
-    const before = v.exists() ? (v.data().option as number) : -1;
-    const after = before === option ? -1 : option;
-    if (before >= 0) counts[before] = Math.max(0, counts[before] - 1);
-    if (after >= 0) counts[after] = (counts[after] || 0) + 1;
-    if (after < 0) tx.delete(voteRef);
-    else tx.set(voteRef, { option: after });
-    tx.update(postRef, { pollCounts: counts });
-  });
+  const current = await maybe(supabase.from('post_poll_votes').select('option').eq('post_id', postId).eq('uid', uid).maybeSingle());
+  if (current?.option === option) await must(supabase.from('post_poll_votes').delete().eq('post_id', postId).eq('uid', uid));
+  else await must(supabase.from('post_poll_votes').upsert({ post_id: postId, uid, option }));
 }
 
 export async function toggleSaved(uid: string, post: CommunityPost, isSaved: boolean) {
-  const ref = doc(db, 'users', uid, 'saved', post.id);
-  if (isSaved) await deleteDoc(ref);
-  else await setDoc(ref, { savedAt: now(), folder: post.category.slice(0, 60) });
+  if (isSaved) await must(supabase.from('saved_posts').delete().eq('uid', uid).eq('post_id', post.id));
+  else await must(supabase.from('saved_posts').upsert({ uid, post_id: post.id, folder: post.category.slice(0, 60) }));
 }
 
 // ---------------------------------------------------------------------------
 // Comments and notifications
 // ---------------------------------------------------------------------------
 
+/**
+ * Adds a comment. The database counts it on the post and notifies the post author and, for a reply, the author
+ * of the answered comment.
+ */
 export async function addComment(params: {
   post: CommunityPost;
   author: { uid: string; name: string; imamId: string };
@@ -483,56 +479,25 @@ export async function addComment(params: {
   parent: PostComment | null;
 }) {
   const { post, author, body, parent } = params;
-  const commentRef = doc(collection(db, 'posts', post.id, 'comments'));
-  await runTransaction(db, async (tx) => {
-    const postRef = doc(db, 'posts', post.id);
-    const p = await tx.get(postRef);
-    if (!p.exists()) throw new Error('post gone');
-    tx.set(commentRef, {
-      authorUid: author.uid,
-      authorName: author.name.slice(0, 150),
-      authorImamId: author.imamId,
-      body: body.trim().slice(0, 3000),
-      parentId: parent?.id ?? '',
-      createdAt: now(),
-    });
-    tx.update(postRef, { commentCount: (p.data().commentCount as number) + 1, lastCommentId: commentRef.id });
-  });
-
-  // Notify the post author and, for a reply, the author of the answered comment.
-  const targets = new Map<string, 'comment' | 'reply'>();
-  if (post.authorUid !== author.uid) targets.set(post.authorUid, 'comment');
-  if (parent && parent.authorUid !== author.uid) targets.set(parent.authorUid, 'reply');
-  await Promise.all(
-    Array.from(targets.entries()).map(([uid, type]) =>
-      setDoc(doc(collection(db, 'users', uid, 'notifications')), {
-        type,
-        postId: post.id,
-        postTitle: post.title.slice(0, 200),
-        fromUid: author.uid,
-        fromName: author.name.slice(0, 150),
-        createdAt: now(),
-        read: false,
-      }).catch((e) => console.warn('[notify]', e))
-    )
-  );
+  await must(supabase.from('post_comments').insert({
+    post_id: post.id,
+    author_uid: author.uid,
+    author_name: author.name.slice(0, 150),
+    author_imam_id: author.imamId,
+    body: body.trim().slice(0, 3000),
+    parent_id: parent?.id ?? '',
+  }));
 }
 
-export async function deleteComment(postId: string, comment: PostComment) {
-  await runTransaction(db, async (tx) => {
-    const postRef = doc(db, 'posts', postId);
-    const p = await tx.get(postRef);
-    if (!p.exists()) return;
-    tx.delete(doc(db, 'posts', postId, 'comments', comment.id));
-    tx.update(postRef, { commentCount: Math.max(0, (p.data().commentCount as number) - 1), lastCommentId: comment.id });
-  });
+export async function deleteComment(_postId: string, comment: PostComment) {
+  await must(supabase.from('post_comments').delete().eq('id', comment.id));
 }
 
 export async function markNotificationsRead(uid: string, items: CommunityNotification[]) {
-  await Promise.all(items.filter((n) => !n.read).map((n) => updateDoc(doc(db, 'users', uid, 'notifications', n.id), { read: true })));
+  const ids = items.filter((n) => !n.read).map((n) => n.id);
+  if (ids.length) await must(supabase.from('notifications').update({ read: true }).eq('uid', uid).in('id', ids));
 }
 
 export async function clearNotifications(uid: string) {
-  const snap = await getDocs(collection(db, 'users', uid, 'notifications'));
-  await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+  await must(supabase.from('notifications').delete().eq('uid', uid));
 }

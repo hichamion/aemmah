@@ -1,3 +1,4 @@
+// FROZEN for the move to Supabase: reads as before, no writes (scripts/migration/freeze-firestore-rules.mjs).
 rules_version = '2';
 
 // Mihrab — Firestore security rules.
@@ -42,33 +43,17 @@ service cloud.firestore {
     // ---------- admins (create these documents manually in the console) ----------
     match /admins/{userId} {
       allow read: if signedIn() && me() == userId;
-      allow write: if false;
+      /* frozen: write */
     }
 
     // ---------- users ----------
     match /users/{userId} {
       allow read: if signedIn() && (me() == userId || isAdmin());
-      allow create: if signedIn() && me() == userId
-        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'provider', 'role', 'verified', 'createdAt', 'privacyAcceptedAt'])
-        && incoming().uid == userId
-        && incoming().role in ['imam', 'mosque']
-        && incoming().get('verified', false) == false
-        && nonEmpty(incoming().displayName, 120)
-        && str(incoming().email, 200)
-        && str(incoming().privacyAcceptedAt, 40);
+      /* frozen: create */
       // Owners may edit their name/photo, never role. They may only DROP "verified" (set it to false),
       // e.g. when their last approved mosque is deleted. Admins may set "verified".
-      allow update: if (isAdmin() && changedKeys().hasOnly(['verified']))
-        || (signedIn() && me() == userId
-            && !changedKeys().hasAny(['uid', 'role', 'createdAt'])
-            && (!changedKeys().hasAny(['verified']) || incoming().verified == false)
-            && nonEmpty(incoming().displayName, 120)
-            // «Delete my account» (restorable for a week): a date and what to show again on restore.
-            && str(incoming().get('deletionRequestedAt', ''), 40)
-            && (incoming().get('deletionRestore', null) == null || incoming().deletionRestore is map)
-            // E-mails announcing new mosques (scripts/announce-new-mosques.mjs); false = turned off.
-            && incoming().get('mosqueAlertEmails', true) is bool);
-      allow delete: if isAdmin() || (signedIn() && me() == userId);
+      /* frozen: update */
+      /* frozen: delete */
     }
 
     // ---------- imams ----------
@@ -133,17 +118,9 @@ service cloud.firestore {
         || (signedIn() && resource.data.ownerUid == me())
         || isAdmin();
       // An imam account may create exactly one profile, whose id is its uid, always "pending".
-      allow create: if (isAdmin() && validImam(incoming()))
-        || (isImamUser() && imamId == me()
-            && incoming().ownerUid == me()
-            && incoming().approvalStatus == 'pending'
-            && incoming().isVerified == false
-            && validImam(incoming()));
-      allow update: if (isAdmin() && validImam(incoming()))
-        || (signedIn() && resource.data.ownerUid == me()
-            && !changedKeys().hasAny(['ownerUid', 'approvalStatus', 'isVerified', 'createdAt'])
-            && validImam(incoming()));
-      allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == me());
+      /* frozen: create */
+      /* frozen: update */
+      /* frozen: delete */
     }
 
     match /imamContacts/{imamId} {
@@ -154,13 +131,8 @@ service cloud.firestore {
         || (isVerifiedMosque()
             && get(/databases/$(database)/documents/imams/$(imamId)).data.approvalStatus == 'approved'));
       allow list: if isAdmin();
-      allow create, update: if signedIn()
-        && incoming().keys().hasOnly(['ownerUid', 'phone', 'whatsapp', 'email'])
-        && str(incoming().phone, 40) && str(incoming().whatsapp, 40) && str(incoming().email, 200)
-        && (isAdmin()
-            || (incoming().ownerUid == me()
-                && getAfter(/databases/$(database)/documents/imams/$(imamId)).data.ownerUid == me()));
-      allow delete: if isAdmin() || (signedIn() && (resource == null || resource.data.ownerUid == me()));
+      /* frozen: create, update */
+      /* frozen: delete */
     }
 
     // ---------- private documents of an imam (visa, certificates) ----------
@@ -168,32 +140,14 @@ service cloud.firestore {
     match /privateDocs/{docId} {
       allow get: if signedIn() && (resource == null || resource.data.ownerUid == me() || isAdmin());
       allow list: if false;
-      allow create, update: if signedIn()
-        && incoming().keys().hasOnly(['ownerUid', 'imamId', 'kind', 'name', 'mime', 'size', 'chunkCount', 'createdAt'])
-        && incoming().kind in ['visa', 'certs']
-        && docId == incoming().imamId + '_' + incoming().kind
-        && nonEmpty(incoming().name, 150) && str(incoming().createdAt, 40)
-        && incoming().mime in ['application/pdf', 'image/jpeg']
-        && incoming().size is int && incoming().size > 0 && incoming().size <= 2200000
-        && incoming().chunkCount is int && incoming().chunkCount >= 1 && incoming().chunkCount <= 4
-        && (isAdmin()
-            || (incoming().ownerUid == me()
-                && (resource == null || resource.data.ownerUid == me())
-                && (incoming().imamId == me()
-                    || get(/databases/$(database)/documents/imams/$(incoming().imamId)).data.ownerUid == me())));
-      allow delete: if signedIn() && (resource == null || resource.data.ownerUid == me() || isAdmin());
+      /* frozen: create, update */
+      /* frozen: delete */
 
       match /chunks/{n} {
         allow get: if signedIn() && (get(/databases/$(database)/documents/privateDocs/$(docId)).data.ownerUid == me() || isAdmin());
         allow list: if false;
-        allow create, update: if signedIn()
-          && n in ['0', '1', '2', '3']
-          && incoming().keys().hasOnly(['data'])
-          && incoming().data is string && incoming().data.size() <= 700000
-          && (isAdmin() || getAfter(/databases/$(database)/documents/privateDocs/$(docId)).data.ownerUid == me());
-        allow delete: if signedIn()
-          && (isAdmin() || resource == null
-              || get(/databases/$(database)/documents/privateDocs/$(docId)).data.ownerUid == me());
+        /* frozen: create, update */
+        /* frozen: delete */
       }
     }
 
@@ -220,13 +174,8 @@ service cloud.firestore {
         || isAdmin();
       allow list: if false;
       // The imam (whose imam document id is their uid) or an admin, for an existing imam profile.
-      allow create, update: if signedIn()
-        && validRecitation(incoming())
-        && exists(/databases/$(database)/documents/imams/$(imamId))
-        && (isAdmin()
-            || (incoming().ownerUid == me()
-                && get(/databases/$(database)/documents/imams/$(imamId)).data.ownerUid == me()));
-      allow delete: if isAdmin() || (signedIn() && (resource == null || resource.data.ownerUid == me()));
+      /* frozen: create, update */
+      /* frozen: delete */
     }
 
     // ---------- mosques ----------
@@ -260,16 +209,9 @@ service cloud.firestore {
       allow list: if resource.data.approvalStatus == 'approved'
         || (signedIn() && resource.data.ownerUid == me())
         || isAdmin();
-      allow create: if (isAdmin() && validMosque(incoming()))
-        || (isMosqueUser()
-            && incoming().ownerUid == me()
-            && incoming().approvalStatus == 'pending'
-            && validMosque(incoming()));
-      allow update: if (isAdmin() && validMosque(incoming()))
-        || (signedIn() && resource.data.ownerUid == me()
-            && !changedKeys().hasAny(['ownerUid', 'approvalStatus', 'approvedAt', 'createdAt'])
-            && validMosque(incoming()));
-      allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == me());
+      /* frozen: create */
+      /* frozen: update */
+      /* frozen: delete */
     }
 
     match /mosqueContacts/{mosqueId} {
@@ -281,14 +223,8 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/imams/$(me()))
             && get(/databases/$(database)/documents/imams/$(me())).data.approvalStatus == 'approved'));
       allow list: if isAdmin();
-      allow create, update: if signedIn()
-        && incoming().keys().hasOnly(['ownerUid', 'contactPerson', 'phone', 'whatsapp', 'email'])
-        && str(incoming().contactPerson, 120) && str(incoming().phone, 40)
-        && str(incoming().whatsapp, 40) && str(incoming().email, 200)
-        && (isAdmin()
-            || (incoming().ownerUid == me()
-                && getAfter(/databases/$(database)/documents/mosques/$(mosqueId)).data.ownerUid == me()));
-      allow delete: if isAdmin() || (signedIn() && (resource == null || resource.data.ownerUid == me()));
+      /* frozen: create, update */
+      /* frozen: delete */
     }
 
     // ---------- applications ----------
@@ -297,22 +233,11 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.imamUid == me()
         || resource.data.mosqueOwnerUid == me()
         || isAdmin());
-      allow create: if isImamUser()
-        && appId == incoming().mosqueId + '_' + me()
-        && incoming().imamUid == me()
-        && incoming().imamId == me()
-        && incoming().status == 'pending'
-        && str(incoming().note, 2000)
-        && get(/databases/$(database)/documents/imams/$(me())).data.approvalStatus == 'approved'
-        && get(/databases/$(database)/documents/mosques/$(incoming().mosqueId)).data.ownerUid == incoming().mosqueOwnerUid
-        && get(/databases/$(database)/documents/mosques/$(incoming().mosqueId)).data.approvalStatus == 'approved';
+      /* frozen: create */
       // Only the mosque owner (or an admin) can change the status, and nothing else.
-      allow update: if isAdmin()
-        || (signedIn() && resource.data.mosqueOwnerUid == me()
-            && changedKeys().hasOnly(['status'])
-            && incoming().status in ['pending', 'accepted', 'interview_scheduled', 'declined']);
+      /* frozen: update */
       // The imam (withdraw) or the mosque owner (account deletion / cleanup) may delete an application.
-      allow delete: if isAdmin() || (signedIn() && (resource.data.imamUid == me() || resource.data.mosqueOwnerUid == me()));
+      /* frozen: delete */
     }
 
     // ---------- messages ----------
@@ -320,43 +245,16 @@ service cloud.firestore {
       // Admins can read every conversation (the «متابعة التواصل» tab), to settle problems between an imam
       // and a mosque; users are told so in the inbox and the privacy policy. They can't change or delete them.
       allow read: if signedIn() && (me() in resource.data.participants || isAdmin());
-      allow create: if signedIn()
-        && incoming().keys().hasOnly(['participants', 'senderUid', 'senderType', 'senderName', 'receiverUid',
-                                      'receiverType', 'receiverName', 'subject', 'content', 'sentAt', 'isRead',
-                                      'category', 'relatedMosqueId', 'relatedImamId'])
-        && incoming().senderUid == me()
-        && incoming().participants == [me(), incoming().receiverUid]
-        && incoming().receiverUid != me()
-        && incoming().isRead == false
-        && nonEmpty(incoming().subject, 200)
-        && nonEmpty(incoming().content, 5000)
-        && str(incoming().senderName, 150)
-        && str(incoming().receiverName, 150)
-        && incoming().category in ['interview', 'application', 'admin_alert', 'direct_inquiry']
-        && ((incoming().senderType == 'admin' && isAdmin())
-            || (incoming().senderType != 'admin' && hasProfile() && incoming().senderType == myProfile().role));
+      /* frozen: create */
       // Only the receiver can mark a message as read (and record when, shown to the sender as «قُرئت»).
-      allow update: if signedIn()
-        && (resource.data.receiverUid == me() || (resource.data.receiverUid == 'admin' && isAdmin()))
-        && changedKeys().hasOnly(['isRead', 'readAt'])
-        && incoming().isRead == true
-        && (!('readAt' in incoming()) || str(incoming().readAt, 40));
-      allow delete: if signedIn() && (me() in resource.data.participants
-        || (isAdmin() && resource.data.receiverUid == 'admin'));
+      /* frozen: update */
+      /* frozen: delete */
     }
 
     // ---------- reports ----------
     match /reports/{reportId} {
-      allow read, update, delete: if isAdmin();
-      allow create: if signedIn()
-        && incoming().keys().hasOnly(['targetType', 'targetId', 'targetName', 'reason', 'details', 'reporterUid',
-                                      'reporterRole', 'reportedAt', 'status'])
-        && incoming().reporterUid == me()
-        && incoming().status == 'pending'
-        && incoming().targetType in ['imam', 'mosque', 'post', 'comment']
-        && nonEmpty(incoming().reason, 300)
-        && str(incoming().details, 2000)
-        && str(incoming().targetName, 200);
+      allow read: if isAdmin();
+      /* frozen: create */
     }
 
     // ---------- feedback ("contact the admin" / suggestions) ----------
@@ -365,53 +263,24 @@ service cloud.firestore {
     match /testimonials/{testimonialId} {
       allow get, list: if resource.data.status == 'approved' || isAdmin();
       // Answers to three questions (at least one, 10+ characters), a short introduction and the city.
-      allow create: if incoming().keys().hasOnly(['name', 'role', 'bio', 'city', 'idea', 'design', 'suggestions', 'createdAt', 'status', 'uid'])
-        && nonEmpty(incoming().name, 80)
-        && incoming().role in ['imam', 'mosque', 'visitor']
-        && str(incoming().get('bio', ''), 120)
-        && str(incoming().get('city', ''), 80)
-        && str(incoming().get('idea', ''), 600) && str(incoming().get('design', ''), 600) && str(incoming().get('suggestions', ''), 600)
-        && (incoming().get('idea', '').size() >= 10 || incoming().get('design', '').size() >= 10 || incoming().get('suggestions', '').size() >= 10)
-        && str(incoming().createdAt, 40)
-        && incoming().status == 'pending'
-        && (!incoming().keys().hasAny(['uid']) || (signedIn() && incoming().uid == me()));
+      /* frozen: create */
       // The admin approves / hides and pins (pinned ones are shown first).
       // The admin approves / hides, pins, and may correct the text (name, introduction, answers).
-      allow update: if isAdmin()
-        && changedKeys().hasOnly(['status', 'pinned', 'name', 'role', 'bio', 'city', 'idea', 'design', 'suggestions', 'text', 'editedAt'])
-        && incoming().status in ['pending', 'approved', 'rejected']
-        && incoming().get('pinned', false) is bool
-        && nonEmpty(incoming().name, 80)
-        && incoming().role in ['imam', 'mosque', 'visitor']
-        && str(incoming().get('bio', ''), 120) && str(incoming().get('city', ''), 80)
-        && str(incoming().get('idea', ''), 600) && str(incoming().get('design', ''), 600) && str(incoming().get('suggestions', ''), 600)
-        && str(incoming().get('text', ''), 800) && str(incoming().get('editedAt', ''), 40);
-      allow delete: if isAdmin();
+      /* frozen: update */
+      /* frozen: delete */
     }
 
     // Private e-mail / phone left with an opinion (optional): written together with a new pending
     // opinion of the same id, readable only by admins, never published.
     match /testimonialContacts/{testimonialId} {
-      allow read, delete: if isAdmin();
-      allow create: if incoming().keys().hasOnly(['contact', 'createdAt'])
-        && nonEmpty(incoming().contact, 120)
-        && str(incoming().createdAt, 40)
-        && existsAfter(/databases/$(database)/documents/testimonials/$(testimonialId))
-        && !exists(/databases/$(database)/documents/testimonials/$(testimonialId))
-        && getAfter(/databases/$(database)/documents/testimonials/$(testimonialId)).data.status == 'pending';
+      allow read: if isAdmin();
+      /* frozen: create */
     }
 
     match /feedback/{feedbackId} {
-      allow read, delete: if isAdmin();
-      allow update: if isAdmin() && changedKeys().hasOnly(['status']) && incoming().status in ['new', 'handled'];
-      allow create: if incoming().keys().hasOnly(['kind', 'name', 'email', 'message', 'senderUid', 'createdAt', 'status'])
-        && incoming().kind in ['message', 'suggestion', 'problem']
-        && str(incoming().name, 120)
-        && str(incoming().email, 200)
-        && nonEmpty(incoming().message, 3000) && incoming().message.size() >= 10
-        && str(incoming().createdAt, 40)
-        && incoming().status == 'new'
-        && (!incoming().keys().hasAny(['senderUid']) || (signedIn() && incoming().senderUid == me()));
+      allow read: if isAdmin();
+      /* frozen: update */
+      /* frozen: create */
     }
 
     // ---------- community: «ملتقى الأئمة» ----------
@@ -482,154 +351,79 @@ service cloud.firestore {
     match /posts/{postId} {
       allow read: if isCommunityMember()
         && (resource.data.status == 'published' || resource.data.authorUid == me() || isAdmin());
-      allow create: if canContribute()
-        && incoming().keys().hasOnly(['authorUid', 'authorName', 'authorImamId', 'type', 'category', 'title', 'body',
-                                      'images', 'files', 'poll', 'pollCounts', 'status', 'pinned', 'inLibrary',
-                                      'libraryCategory', 'likeCount', 'dislikeCount', 'commentCount', 'lastCommentId',
-                                      'createdAt', 'updatedAt', 'publishedAt'])
-        && incoming().authorUid == me()
-        && str(incoming().authorName, 150) && str(incoming().authorImamId, 128)
-        && (isAdmin() || incoming().authorImamId == me())
-        && incoming().pinned == false && incoming().inLibrary == false && incoming().libraryCategory == ''
-        && incoming().likeCount == 0 && incoming().dislikeCount == 0
-        && incoming().commentCount == 0 && incoming().lastCommentId == ''
-        && str(incoming().createdAt, 40)
-        && validPostContent(incoming());
-      allow update: if
-        // The author edits the content (never the counters, pin or library flags).
-        (signedIn() && resource.data.authorUid == me() && canContribute()
-          && !changedKeys().hasAny(['authorUid', 'authorImamId', 'pinned', 'inLibrary', 'libraryCategory', 'likeCount',
-                                    'dislikeCount', 'commentCount', 'lastCommentId', 'createdAt'])
-          && validPostContent(incoming()))
-        // Moderation: pin, library, edit.
-        || (isAdmin()
-          && !changedKeys().hasAny(['authorUid', 'likeCount', 'dislikeCount', 'commentCount', 'lastCommentId', 'createdAt'])
-          && incoming().pinned is bool && incoming().inLibrary is bool && str(incoming().libraryCategory, 60)
-          && validPostContent(incoming()))
-        // Reactions and comments from members, only on published posts.
-        || (resource.data.status == 'published' && canReact()
-          && changedKeys().hasOnly(['likeCount', 'dislikeCount']) && voteCountersOk(postId))
-        || (resource.data.status == 'published' && canReact()
-          && changedKeys().hasOnly(['pollCounts']) && pollCountsOk(postId))
-        || (isCommunityMember()
-          && changedKeys().hasOnly(['commentCount', 'lastCommentId']) && commentCounterOk(postId));
-      allow delete: if isAdmin() || (signedIn() && resource.data.authorUid == me());
+      /* frozen: create */
+      /* frozen: update */
+      /* frozen: delete */
 
       // One like OR dislike per member (document id = uid); nobody can read others' votes.
       match /votes/{uid} {
         allow read: if signedIn() && uid == me();
-        allow create, update: if canReact() && uid == me()
-          && incoming().keys().hasOnly(['value']) && incoming().value in [1, -1]
-          && get(postDoc(postId)).data.status == 'published'
-          && (getAfter(postDoc(postId)).data.likeCount != get(postDoc(postId)).data.likeCount
-              || getAfter(postDoc(postId)).data.dislikeCount != get(postDoc(postId)).data.dislikeCount);
-        allow delete: if canReact() && uid == me()
-          && (getAfter(postDoc(postId)).data.likeCount != get(postDoc(postId)).data.likeCount
-              || getAfter(postDoc(postId)).data.dislikeCount != get(postDoc(postId)).data.dislikeCount);
+        /* frozen: create, update */
+        /* frozen: delete */
       }
 
       // One poll vote per member; only the totals on the post are visible.
       match /pollVotes/{uid} {
         allow read: if signedIn() && uid == me();
-        allow create, update: if canReact() && uid == me()
-          && incoming().keys().hasOnly(['option']) && incoming().option is int && incoming().option >= 0
-          && get(postDoc(postId)).data.poll != null
-          && incoming().option < get(postDoc(postId)).data.poll.options.size()
-          && getAfter(postDoc(postId)).data.pollCounts != get(postDoc(postId)).data.pollCounts;
-        allow delete: if canReact() && uid == me()
-          && getAfter(postDoc(postId)).data.pollCounts != get(postDoc(postId)).data.pollCounts;
+        /* frozen: create, update */
+        /* frozen: delete */
       }
 
       match /comments/{commentId} {
         allow read: if isCommunityMember();
-        allow create: if canContribute()
-          && incoming().keys().hasOnly(['authorUid', 'authorName', 'authorImamId', 'body', 'parentId', 'createdAt'])
-          && incoming().authorUid == me()
-          && (isAdmin() || incoming().authorImamId == me())
-          && str(incoming().authorName, 150) && str(incoming().authorImamId, 128)
-          && nonEmpty(incoming().body, 3000) && str(incoming().parentId, 128) && str(incoming().createdAt, 40)
-          && get(postDoc(postId)).data.status == 'published'
-          && getAfter(postDoc(postId)).data.commentCount == get(postDoc(postId)).data.commentCount + 1
-          && getAfter(postDoc(postId)).data.lastCommentId == commentId;
-        allow delete: if signedIn() && (resource.data.authorUid == me() || isAdmin())
-          && getAfter(postDoc(postId)).data.commentCount == get(postDoc(postId)).data.commentCount - 1
-          && getAfter(postDoc(postId)).data.lastCommentId == commentId;
+        /* frozen: create */
+        /* frozen: delete */
       }
     }
 
     // Post images (compressed, ≤ ~260 KB) and PDF attachments (≤ 2 MB, split in ≤ 4 chunks).
     match /media/{mediaId} {
       allow read: if isCommunityMember();
-      allow create: if canContribute()
-        && incoming().keys().hasOnly(['ownerUid', 'data', 'createdAt'])
-        && incoming().ownerUid == me() && str(incoming().createdAt, 40)
-        && incoming().data is string && incoming().data.size() <= 450000
-        && incoming().data.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+');
-      allow delete: if signedIn() && (resource.data.ownerUid == me() || isAdmin());
+      /* frozen: create */
+      /* frozen: delete */
     }
 
     match /files/{fileId} {
       allow read: if isCommunityMember();
-      allow create: if canContribute()
-        && incoming().keys().hasOnly(['ownerUid', 'name', 'size', 'chunkCount', 'mime', 'createdAt'])
-        && incoming().ownerUid == me()
-        && nonEmpty(incoming().name, 150) && str(incoming().createdAt, 40)
-        && incoming().size is int && incoming().size > 0 && incoming().size <= 2097152
-        && incoming().chunkCount is int && incoming().chunkCount >= 1 && incoming().chunkCount <= 4
-        && incoming().mime == 'application/pdf';
-      allow delete: if signedIn() && (resource.data.ownerUid == me() || isAdmin());
+      /* frozen: create */
+      /* frozen: delete */
 
       match /chunks/{n} {
         allow read: if isCommunityMember();
-        allow create: if canContribute()
-          && getAfter(/databases/$(database)/documents/files/$(fileId)).data.ownerUid == me()
-          && n in ['0', '1', '2', '3']
-          && incoming().keys().hasOnly(['data'])
-          && incoming().data is string && incoming().data.size() <= 700000
-          && incoming().data.matches('[A-Za-z0-9+/=]+')
-          // The first chunk must start like a PDF file ("%PDF" in base64).
-          && (n != '0' || incoming().data.matches('JVBER[A-Za-z0-9+/=]*'));
-        allow delete: if signedIn()
-          && (get(/databases/$(database)/documents/files/$(fileId)).data.ownerUid == me() || isAdmin());
+        /* frozen: create */
+        /* frozen: delete */
       }
     }
 
     // Personal library (saved posts) and notifications.
     match /users/{userId}/saved/{postId} {
-      allow read, delete: if signedIn() && me() == userId;
-      allow create, update: if signedIn() && me() == userId && isCommunityMember()
-        && incoming().keys().hasOnly(['savedAt', 'folder'])
-        && str(incoming().savedAt, 40) && str(incoming().folder, 60);
+      allow read: if signedIn() && me() == userId;
+      /* frozen: create, update */
     }
 
     match /users/{userId}/notifications/{notificationId} {
-      allow read, delete: if signedIn() && me() == userId;
-      allow update: if signedIn() && me() == userId && changedKeys().hasOnly(['read']) && incoming().read is bool;
-      allow create: if isCommunityMember() && userId != me()
-        && incoming().keys().hasOnly(['type', 'postId', 'postTitle', 'fromUid', 'fromName', 'createdAt', 'read'])
-        && incoming().type in ['comment', 'reply']
-        && incoming().fromUid == me() && incoming().read == false
-        && str(incoming().postId, 128) && str(incoming().postTitle, 200)
-        && str(incoming().fromName, 150) && str(incoming().createdAt, 40);
+      allow read: if signedIn() && me() == userId;
+      /* frozen: update */
+      /* frozen: create */
     }
 
     match /communitySettings/{docId} {
       allow read: if isCommunityMember();
-      allow write: if isAdmin();
+      /* frozen: write */
     }
 
     // ---------- anonymous visit statistics ----------
     // visits/{id}: one per opening of the site; visitors/{id}: first visit of a browser whose user agreed.
     // Only a server timestamp is stored (no IP, no user data). Create-only; admins read the counts.
     match /visits/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      /* frozen: create */
       allow read: if isAdmin();
-      allow update, delete: if false;
+      /* frozen: update, delete */
     }
     match /visitors/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      /* frozen: create */
       allow read: if isAdmin();
-      allow update, delete: if false;
+      /* frozen: update, delete */
     }
 
     // ---------- per-profile counters (admin only) ----------
@@ -637,17 +431,9 @@ service cloud.firestore {
     function statOf(d, k) { return d.get(k, 0); }
     match /profileStats/{id} {
       allow read: if isAdmin();
-      allow create: if id.matches('(imam|mosque)_[A-Za-z0-9_-]{1,80}')
-        && request.resource.data.keys().hasOnly(['views', 'plays'])
-        && statOf(request.resource.data, 'views') is int && statOf(request.resource.data, 'plays') is int
-        && statOf(request.resource.data, 'views') + statOf(request.resource.data, 'plays') == 1
-        && statOf(request.resource.data, 'views') >= 0 && statOf(request.resource.data, 'plays') >= 0;
-      allow update: if request.resource.data.keys().hasOnly(['views', 'plays'])
-        && ((statOf(request.resource.data, 'views') == statOf(resource.data, 'views') + 1
-              && statOf(request.resource.data, 'plays') == statOf(resource.data, 'plays'))
-          || (statOf(request.resource.data, 'plays') == statOf(resource.data, 'plays') + 1
-              && statOf(request.resource.data, 'views') == statOf(resource.data, 'views')));
-      allow delete: if isAdmin();
+      /* frozen: create */
+      /* frozen: update */
+      /* frozen: delete */
     }
 
     // ---------- home banner announcements (managed by admins) ----------
@@ -663,18 +449,17 @@ service cloud.firestore {
     }
     match /announcements/{id} {
       allow read: if true;
-      allow create, update: if isAdmin() && validAnnouncement(incoming());
-      allow delete: if isAdmin();
+      /* frozen: create, update */
+      /* frozen: delete */
     }
     match /siteSettings/{id} {
       allow read: if true;
-      allow write: if isAdmin() && id == 'home'
-        && incoming().keys().hasOnly(['showDefaultSlides']) && incoming().showDefaultSlides is bool;
+      /* frozen: write */
     }
 
     // Everything else is closed.
     match /{document=**} {
-      allow read, write: if false;
+      allow read: if false;
     }
   }
 }

@@ -63,3 +63,13 @@ export const AUTH_METHODS = {
   email: true,
   phone: false,
 };
+
+/**
+ * Supabase project holding the site's data (PostgreSQL + Storage). Both values are public by design, like the
+ * Firebase web config: access is decided by the row level security policies in supabase/migrations.
+ * Sign-in stays with Firebase Authentication; Supabase accepts its ID tokens (third-party auth).
+ * VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY override them (e.g. a test project).
+ */
+export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || 'https://pzpluhzagtfzjeuxmcgl.supabase.co';
+export const SUPABASE_PUBLISHABLE_KEY: string =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_OGrFVgZAWgFQLpvl2VuhgQ__U4AvvsE';

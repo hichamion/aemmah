@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit",
     "clean": "rm -rf dist",
     "deploy:rules": "firebase deploy --only firestore:rules",
-    "deploy": "npm run build && firebase deploy"
+    "deploy": "npm run build && firebase deploy",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
@@ -19,6 +20,7 @@
     "@fontsource/cairo": "^5.0.0",
     "@fontsource/reem-kufi": "^5.3.0",
     "@fontsource/ruwudu": "^5.3.0",
+    "@supabase/supabase-js": "^2.120.1",
     "firebase": "^13.1.0",
     "html-to-image": "^1.11.13",
     "jspdf": "^3.0.1",

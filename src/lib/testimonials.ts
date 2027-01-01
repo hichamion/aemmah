@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, getDocs, onSnapshot, query, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { db } from '../firebase';
-import { nowIso } from './db';
-import { publicSnapshotEnabled, usePublicSnapshot } from './publicSnapshot';
+import { supabase } from '../supabase';
+import { must } from './errors';
+import { fromRows } from './rows';
+import { subscribeLive } from './live';
 
 /*
  * «What they said about Aemmah»: opinions sent by imams, mosques and visitors. Every opinion is saved as
- * «pending» and is shown on the site only after an admin approves it (also enforced by firestore.rules).
+ * «pending» and is shown on the site only after an admin approves it (also enforced by the database policies).
  */
 
 export type TestimonialRole = 'imam' | 'mosque' | 'visitor';
@@ -53,7 +53,7 @@ export async function submitTestimonial(input: {
   name: string;
   role: TestimonialRole;
   bio: string;
-  /** E-mail or phone, optional: stored apart (testimonialContacts), seen only by the admin. */
+  /** E-mail or phone, optional: stored apart (testimonial_contacts), seen only by the admin. */
   contact: string;
   idea: string;
   design: string;
@@ -61,58 +61,53 @@ export async function submitTestimonial(input: {
   uid?: string | null;
 }) {
   const cut = (v: string, n: number) => v.trim().slice(0, n);
-  const ref = doc(collection(db, 'testimonials'));
-  const batch = writeBatch(db);
-  batch.set(ref, {
-    name: cut(input.name, 80),
-    role: input.role,
-    bio: cut(input.bio, 120),
-    idea: cut(input.idea, TESTIMONIAL_MAX),
-    design: cut(input.design, TESTIMONIAL_MAX),
-    suggestions: cut(input.suggestions, TESTIMONIAL_MAX),
-    createdAt: nowIso(),
-    status: 'pending',
-    ...(input.uid ? { uid: input.uid } : {}),
-  });
-  // The contact is never in the public document: approved opinions are readable by everyone.
-  if (input.contact.trim()) batch.set(doc(db, 'testimonialContacts', ref.id), { contact: cut(input.contact, 120), createdAt: nowIso() });
-  await batch.commit();
+  // One transaction; the contact is never in the public row (approved opinions are readable by everyone).
+  await must(supabase.rpc('submit_testimonial', {
+    p: {
+      name: cut(input.name, 80),
+      role: input.role,
+      bio: cut(input.bio, 120),
+      idea: cut(input.idea, TESTIMONIAL_MAX),
+      design: cut(input.design, TESTIMONIAL_MAX),
+      suggestions: cut(input.suggestions, TESTIMONIAL_MAX),
+      ...(input.uid ? { uid: input.uid } : {}),
+    },
+    p_contact: cut(input.contact, 120),
+  }));
 }
 
 /** Admin: private contacts of the opinions, by opinion id. */
 export async function loadTestimonialContacts(): Promise<Record<string, string>> {
-  const snap = await getDocs(collection(db, 'testimonialContacts'));
-  const out: Record<string, string> = {};
-  snap.docs.forEach((d) => (out[d.id] = String(d.data().contact || '')));
-  return out;
+  const rows = await must(supabase.from('testimonial_contacts').select('testimonial_id, contact'));
+  return Object.fromEntries(rows.map((r) => [r.testimonial_id as string, String(r.contact || '')]));
 }
 
 /** Pinned first, then newest first. */
 const sortNewest = (a: Testimonial, b: Testimonial) =>
   Number(!!b.pinned) - Number(!!a.pinned) || (b.createdAt || '').localeCompare(a.createdAt || '');
 
-/** Approved opinions (public). `all` = every opinion, for the admin panel. */
+/** Approved opinions (public). `all` = every opinion, for the admin panel (live). */
 export function useTestimonials(all = false): { items: Testimonial[]; loaded: boolean } {
   const [state, setState] = useState<{ items: Testimonial[]; loaded: boolean }>({ items: [], loaded: false });
-  const cached = !all && publicSnapshotEnabled;
-  const home = usePublicSnapshot('home', cached);
   useEffect(() => {
-    if (cached) return;
-    const col = collection(db, 'testimonials');
-    const q = all ? col : query(col, where('status', '==', 'approved'));
-    return onSnapshot(
-      q,
-      (snap) => setState({ items: snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Testimonial, 'id'>) })).sort(sortNewest), loaded: true }),
-      () => setState({ items: [], loaded: true })
+    return subscribeLive(
+      [{ table: 'testimonials' }],
+      async () => {
+        const q = supabase.from('testimonials').select('*');
+        return fromRows<Testimonial>(await must(all ? q : q.eq('status', 'approved'))).sort(sortNewest);
+      },
+      (items) => setState({ items, loaded: true }),
+      () => setState({ items: [], loaded: true }),
+      all
     );
-  }, [all, cached]);
-  return cached
-    ? { items: [...(home.snapshot?.testimonials ?? [])].sort(sortNewest), loaded: !!home.snapshot || !!home.error }
-    : state;
+  }, [all]);
+  return state;
 }
 
-export const setTestimonialStatus = (id: string, status: TestimonialStatus) => updateDoc(doc(db, 'testimonials', id), { status });
-/** Admin: corrects an opinion (name, role, introduction, answers). */
+export async function setTestimonialStatus(id: string, status: TestimonialStatus) {
+  await must(supabase.from('testimonials').update({ status }).eq('id', id));
+}
+/** Admin: corrects an opinion (name, role, introduction, answers). The database records when. */
 export async function updateTestimonial(id: string, f: Pick<Testimonial, 'name' | 'role' | 'bio' | 'idea' | 'design' | 'suggestions' | 'text'>) {
   const cut = (v: string | undefined, n: number) => (v || '').trim().slice(0, n);
   const data: Record<string, string> = {
@@ -122,14 +117,15 @@ export async function updateTestimonial(id: string, f: Pick<Testimonial, 'name' 
     idea: cut(f.idea, TESTIMONIAL_MAX),
     design: cut(f.design, TESTIMONIAL_MAX),
     suggestions: cut(f.suggestions, TESTIMONIAL_MAX),
-    editedAt: nowIso(),
   };
   if (f.text !== undefined) data.text = cut(f.text, 800);
-  await updateDoc(doc(db, 'testimonials', id), data);
+  await must(supabase.from('testimonials').update(data).eq('id', id));
 }
 
-export const setTestimonialPinned = (id: string, pinned: boolean) => updateDoc(doc(db, 'testimonials', id), { pinned });
+export async function setTestimonialPinned(id: string, pinned: boolean) {
+  await must(supabase.from('testimonials').update({ pinned }).eq('id', id));
+}
+/** Admin: deletes an opinion (its private contact goes with it). */
 export const deleteTestimonial = async (id: string) => {
-  await deleteDoc(doc(db, 'testimonialContacts', id)).catch(() => {});
-  await deleteDoc(doc(db, 'testimonials', id));
+  await must(supabase.from('testimonials').delete().eq('id', id));
 };

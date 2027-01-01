@@ -1,7 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from './firebase';
 import {
   Application,
   AvailabilityState,
@@ -42,6 +40,7 @@ import {
   setMosqueApproval,
   updateImamAvailability,
   updateImamRamadan,
+  subscribeRecord,
   usePlatformData,
   usePublicCatalogCounts,
 } from './lib/db';
@@ -80,7 +79,6 @@ import { newsById } from './data/news';
 import { WelcomeTour, shouldShowTour } from './components/WelcomeTour';
 import type { GuideTab } from './components/GuidePage';
 import { t } from './i18n';
-import { publicSnapshotEnabled, usePublicSnapshot } from './lib/publicSnapshot';
 
 // Loaded on demand: the statistics page pulls in the charts library, and the admin panel is for admins only.
 const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -168,8 +166,8 @@ export default function App() {
   const [requestedMosques, setRequestedMosques] = useState(false);
   const [imamTabOpen, setImamTabOpen] = useState<ImamTab>('mosque_ads');
   const [mosqueTabOpen, setMosqueTabOpen] = useState<MosqueTab>('browse');
-  const directImam = !publicSnapshotEnabled && !uid && !!sharedImamId && !requestedImams;
-  const directMosque = !publicSnapshotEnabled && !uid && !!sharedMosqueId && !requestedMosques;
+  const directImam = !uid && !!sharedImamId && !requestedImams;
+  const directMosque = !uid && !!sharedMosqueId && !requestedMosques;
   const needsImams = (currentView === 'mosque' && !directImam) || currentView === 'dashboard'
     || currentView === 'community' || (currentView === 'imam' && imamTabOpen === 'inbox');
   const needsMosques = (currentView === 'imam' && !directMosque) || currentView === 'dashboard'
@@ -179,8 +177,7 @@ export default function App() {
   const loadPrivatePages = currentView === 'imam' || currentView === 'mosque' || currentView === 'admin';
   const data = usePlatformData(uid, role, loadImams, loadMosques, loadPrivatePages, currentView === 'admin');
   const { imams, mosques, applications, messages, reports, feedback } = data;
-  const publicCounts = usePublicCatalogCounts(ready && (!uid || (role !== 'admin' && publicSnapshotEnabled)));
-  const publicHome = usePublicSnapshot('home', ready && (currentView === 'home' || currentView === 'testimonials'));
+  const publicCounts = usePublicCatalogCounts(ready && !uid);
 
   useEffect(() => {
     if (!ready || uid) return;
@@ -286,14 +283,12 @@ export default function App() {
 
   useEffect(() => {
     if (!data.error) return;
-    // Admins get the exact source and Firestore error code to make problems diagnosable.
-    // resource-exhausted: the database's daily free quota is used up (Spark plan); it renews at midnight Pacific time.
+    // Admins get the exact source and error code to make problems diagnosable.
+    // resource-exhausted: the database refused for load (too many requests / connections).
     const quota = data.error.code.includes('resource-exhausted');
     showToast(
       role === 'admin'
-        ? quota
-          ? 'انتهت حصة القراءة اليومية المجانية لقاعدة البيانات (خطة Spark). تتجدد تلقائياً عند منتصف الليل بتوقيت كاليفورنيا (التاسعة صباحاً بتوقيت ألمانيا)، أو فعّل خطة Blaze في Firebase لتفادي ذلك.'
-          : `تعذر تحميل «${data.error.source}» (${data.error.code}).`
+        ? `تعذر تحميل «${data.error.source}» (${data.error.code}).`
         : quota
           ? t('المنصة تشهد إقبالاً كبيراً الآن، فتعذّر تحميل بعض البيانات. حاول مرة أخرى بعد قليل.')
           : t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'),
@@ -307,16 +302,16 @@ export default function App() {
 
   useEffect(() => {
     if (!ready || !directImam || !sharedImamId) return;
-    return onSnapshot(doc(db, 'imams', sharedImamId), (snap) => {
-      if (snap.exists() && snap.data().approvalStatus === 'approved' && snap.data().availabilityState !== 'paused') {
-        setViewingImamFull({ ...snap.data(), id: snap.id } as ImamProfile);
+    return subscribeRecord('imam', sharedImamId, (imam) => {
+      if (imam && imam.approvalStatus === 'approved' && imam.availabilityState !== 'paused') {
+        setViewingImamFull(imam);
       } else {
         setViewingImamFull(null);
         showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
       }
       setPendingImamLink(undefined);
     }, (err) => {
-      console.error('[Firestore] shared imam:', err);
+      console.error('[data] shared imam:', err);
       setViewingImamFull(null);
       setPendingImamLink(undefined);
       showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
@@ -325,16 +320,16 @@ export default function App() {
 
   useEffect(() => {
     if (!ready || !directMosque || !sharedMosqueId) return;
-    return onSnapshot(doc(db, 'mosques', sharedMosqueId), (snap) => {
-      if (snap.exists() && snap.data().approvalStatus === 'approved' && snap.data().activeState !== 'closed') {
-        setViewingMosque({ ...snap.data(), id: snap.id } as MosqueJob);
+    return subscribeRecord('mosque', sharedMosqueId, (mosque) => {
+      if (mosque && mosque.approvalStatus === 'approved' && mosque.activeState !== 'closed') {
+        setViewingMosque(mosque);
       } else {
         setViewingMosque(null);
         showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
       }
       setPendingMosqueLink(undefined);
     }, (err) => {
-      console.error('[Firestore] shared mosque:', err);
+      console.error('[data] shared mosque:', err);
       setViewingMosque(null);
       setPendingMosqueLink(undefined);
       showToast(t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.'), 'error');
@@ -355,11 +350,10 @@ export default function App() {
     [mosques, uid, role]
   );
 
-  const useCachedCounts = publicSnapshotEnabled && role !== 'admin' && !!publicCounts.counts;
-  const activeMosquesCount = loadMosques && !useCachedCounts
+  const activeMosquesCount = loadMosques
     ? approvedMosques.filter((m) => m.activeState !== 'closed').length
     : publicCounts.counts?.mosques ?? 0;
-  const activeImamsCount = loadImams && !useCachedCounts
+  const activeImamsCount = loadImams
     ? approvedImams.filter((i) => i.availabilityState !== 'paused').length
     : publicCounts.counts?.imams ?? 0;
   const pendingApprovalsCount =
@@ -368,8 +362,8 @@ export default function App() {
         mosques.filter((m) => m.approvalStatus === 'pending').length
       : 0;
   const isIncoming = (m: { receiverUid: string }) => m.receiverUid === uid || (role === 'admin' && m.receiverUid === 'admin');
-  const approvedImamCount = loadImams && !useCachedCounts ? approvedImams.length : publicCounts.counts?.approvedImams ?? 0;
-  const approvedMosqueCount = loadMosques && !useCachedCounts ? approvedMosques.length : publicCounts.counts?.approvedMosques ?? 0;
+  const approvedImamCount = loadImams ? approvedImams.length : publicCounts.counts?.approvedImams ?? 0;
+  const approvedMosqueCount = loadMosques ? approvedMosques.length : publicCounts.counts?.approvedMosques ?? 0;
   const showStats = role === 'admin' || approvedImamCount + approvedMosqueCount >= MIN_ITEMS_FOR_STATS;
   const totalUnreadMessages = messages.filter((m) => !m.isRead && isIncoming(m)).length;
 
@@ -1020,11 +1014,6 @@ export default function App() {
       {/* thin line in the colour of the section, under the header */}
       <div className="section-line" aria-hidden />
       <main ref={mainRef} className="flex-1 flex flex-col">
-        {(data.error?.source === 'القوائم العامة' || (publicHome.error && !publicHome.snapshot)) && (
-          <div role="alert" className="mx-auto mt-4 w-[92%] max-w-3xl rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-800">
-            {t('تعذر تحميل بعض البيانات. حدّث الصفحة أو تحقق من الاتصال.')}
-          </div>
-        )}
         <AppErrorBoundary key={currentView}>
         <Suspense
           fallback={

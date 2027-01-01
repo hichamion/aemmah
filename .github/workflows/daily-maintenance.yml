@@ -1,0 +1,40 @@
+name: Nightly storage clean-up
+
+# Removes files no row uses any more (scripts/clean-storage.mjs); fails if a file a row needs is missing.
+# Backups: not automated yet — a backup must not be kept in this public repository, even encrypted
+# (open issue; scripts/backup-supabase.mjs and restore-backup.mjs can be run by hand to a private place).
+# Secret: SUPABASE_SECRET_KEY.
+
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-maintenance
+  cancel-in-progress: false
+
+env:
+  SUPABASE_URL: https://pzpluhzagtfzjeuxmcgl.supabase.co
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Storage clean-up
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          # Files no row uses are kept a week (no backup to fall back on yet).
+          MIN_AGE_HOURS: '168'
+        run: node scripts/clean-storage.mjs

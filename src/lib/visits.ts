@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, getCountFromServer, query, serverTimestamp, Timestamp, where } from 'firebase/firestore';
-import { db } from '../firebase';
+import { supabase } from '../supabase';
+import { must } from './errors';
 
 /**
  * Anonymous visit statistics (admins only can read them).
  *
- * - Every new opening of the site adds visits/{auto} = { at: server time }. Reloads and back/forward
+ * - Every new opening of the site adds a row to public.visits (only the server time). Reloads and back/forward
  *   navigations are not counted (Navigation Timing API), and only once per tab session.
  *   Nothing is stored on the device for this, no IP, no name, no fingerprint.
  * - Only if the visitor agrees (TDDDG § 25 / GDPR), a random number is kept in this browser so that
- *   a first visit also adds visitors/{auto} = { at } — this gives the approximate number of unique visitors.
- * - firestore.rules: create-only, the time must be the server's, nobody can edit or delete, admins read.
+ *   a first visit also adds a row to public.visitors — this gives the approximate number of unique visitors.
+ * - Policies: anyone may add a row (the database sets the time), nobody can edit or delete, admins read.
  */
 
 const CONSENT_KEY = 'aemmah-stats-consent'; // 'yes' | 'no' — the visitor's own choice
@@ -71,7 +71,7 @@ export async function trackVisit() {
   // The same visit continuing in this tab (e.g. coming back from a login redirect).
   if (getStatsConsent() === 'yes' && safeGet(session(), SESSION_KEY)) return;
   try {
-    await addDoc(collection(db, 'visits'), { at: serverTimestamp() });
+    await must(supabase.from('visits').insert({ at: new Date().toISOString() })); // the database uses its own time
     if (getStatsConsent() === 'yes') {
       safeSet(session(), SESSION_KEY, '1');
       await countUniqueVisitor();
@@ -86,14 +86,14 @@ async function countUniqueVisitor() {
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random()).slice(2);
   safeSet(local(), VISITOR_KEY, id);
   try {
-    await addDoc(collection(db, 'visitors'), { at: serverTimestamp() });
+    await must(supabase.from('visitors').insert({ at: new Date().toISOString() }));
   } catch (err) {
     console.warn('[visitors]', err);
   }
 }
 
 // ---------------------------------------------------------------------------
-// Admin: aggregated counts (Firestore count() queries — no documents are downloaded)
+// Admin: aggregated counts (one database function, no rows are downloaded)
 // ---------------------------------------------------------------------------
 
 export interface VisitStats {
@@ -103,34 +103,20 @@ export interface VisitStats {
   daily: { day: string; count: number }[];
 }
 
-const countSince = async (col: 'visits' | 'visitors', from?: Date, to?: Date) => {
-  const c = collection(db, col);
-  const parts = [];
-  if (from) parts.push(where('at', '>=', Timestamp.fromDate(from)));
-  if (to) parts.push(where('at', '<', Timestamp.fromDate(to)));
-  const snap = await getCountFromServer(parts.length ? query(c, ...parts) : c);
-  return snap.data().count;
-};
-
 export async function loadVisitStats(): Promise<VisitStats> {
   const now = new Date();
+  // Days of the admin's own time zone, as before.
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysAgo = (n: number) => new Date(startOfToday.getTime() - n * 86400000);
-  const days = Array.from({ length: 14 }, (_, i) => daysAgo(13 - i));
-  const [vTotal, v7, v30, vToday, uTotal, u7, u30, ...daily] = await Promise.all([
-    countSince('visits'),
-    countSince('visits', daysAgo(6)),
-    countSince('visits', daysAgo(29)),
-    countSince('visits', startOfToday),
-    countSince('visitors'),
-    countSince('visitors', daysAgo(6)),
-    countSince('visitors', daysAgo(29)),
-    ...days.map((d) => countSince('visits', d, new Date(d.getTime() + 86400000))),
-  ]);
+  const days = Array.from({ length: 14 }, (_, i) => new Date(startOfToday.getTime() - (13 - i) * 86400000));
+  const s = (await must(supabase.rpc('visit_stats', { p_today: startOfToday.toISOString() }))) as {
+    visits: VisitStats['visits'];
+    visitors: VisitStats['visitors'];
+    daily: number[];
+  };
   return {
-    visits: { total: vTotal, d7: v7, d30: v30, today: vToday },
-    visitors: { total: uTotal, d7: u7, d30: u30 },
-    daily: days.map((d, i) => ({ day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, count: daily[i] })),
+    visits: s.visits,
+    visitors: s.visitors,
+    daily: days.map((d, i) => ({ day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, count: s.daily[i] ?? 0 })),
   };
 }
 

@@ -35,9 +35,10 @@ jobs:
       - name: Type check
         run: npm run lint
 
+      - name: Tests (database policies, migration tools, data layer)
+        run: npm test
+
       - name: Build project
-        env:
-          VITE_PUBLIC_COUNTS_URL: ${{ vars.VITE_PUBLIC_COUNTS_URL || 'https://aemmah-public-counts.aemmah-platform.workers.dev/v1/counts' }}
         run: npm run build
 
       - name: Upload artifact

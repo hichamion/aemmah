@@ -1,27 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  collection,
-  deleteDoc,
-  deleteField,
-  doc,
-  DocumentReference,
-  getDoc,
-  getDocFromServer,
-  getDocs,
-  getCountFromServer,
-  onSnapshot,
-  query,
-  Query,
-  setDoc,
-  Unsubscribe,
-  updateDoc,
-  where,
-  writeBatch,
-  addDoc,
-  orderBy,
-  limit,
-} from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { auth } from '../firebase';
+import { supabase } from '../supabase';
 import { compressImage } from './image';
 import { ACCOUNT_DELETION_GRACE_DAYS } from '../config';
 import {
@@ -36,111 +15,79 @@ import {
   MosqueContact,
   MosqueJob,
   PlatformMessage,
-  Recitation,
   RecitationMeta,
   ReportItem,
   UserProfile,
   UserRole,
 } from '../types';
 import { t } from '../i18n';
-import { publicSnapshotEnabled, usePublicSnapshot } from './publicSnapshot';
+import { maybe, must, toDataError } from './errors';
+import { fromRow, fromRows, Row, toRow } from './rows';
+import { subscribeLive, Watch } from './live';
 
 export const nowIso = () => new Date().toISOString();
 
 // ---------------------------------------------------------------------------
-// Live subscriptions
+// Rows → the site's objects, files
 // ---------------------------------------------------------------------------
 
-type Source = Query | DocumentReference;
-
-/**
- * Subscribes to several queries / documents at once and merges the results by id.
- * Needed because Firestore security rules require each query to be provably allowed
- * (e.g. "approved imams" + "my own imam profile" are two separate queries).
- */
-function subscribeMerged<T extends { id: string }>(
-  sources: Source[],
-  onData: (items: T[]) => void,
-  onError: (err: Error) => void,
-  requireServer = false
-): Unsubscribe {
-  if (sources.length === 0) {
-    onData([]);
-    return () => {};
-  }
-  const buckets: Map<string, T>[] = sources.map(() => new Map());
-  const received = sources.map(() => false);
-  const timers: ReturnType<typeof setTimeout>[] = [];
-
-  const emit = () => {
-    if (!received.every(Boolean)) return;
-    const merged = new Map<string, T>();
-    buckets.forEach((b) => b.forEach((v, k) => merged.set(k, v)));
-    onData(Array.from(merged.values()));
-  };
-
-  const unsubs = sources.map((src, idx) => {
-    const handleErr = (err: Error) => {
-      received[idx] = true;
-      buckets[idx] = new Map();
-      onError(err);
-      emit();
-    };
-    const accept = (fromCache: boolean) => {
-      if (!requireServer) return true;
-      clearTimeout(timers[idx]);
-      if (fromCache) {
-        buckets[idx] = new Map();
-        received[idx] = true;
-        emit();
-        return false;
-      }
-      timers[idx] = setTimeout(() => {
-        buckets[idx] = new Map();
-        received[idx] = true;
-        onError(new Error('Firestore public data expired; reconnect to refresh'));
-        emit();
-      }, 59 * 60 * 1000);
-      return true;
-    };
-    if (src.type === 'document') {
-      return onSnapshot(
-        src as DocumentReference,
-        { includeMetadataChanges: requireServer },
-        (snap) => {
-          if (!accept(snap.metadata.fromCache)) return;
-          const m = new Map<string, T>();
-          if (snap.exists()) m.set(snap.id, { ...(snap.data() as object), id: snap.id } as T);
-          buckets[idx] = m;
-          received[idx] = true;
-          emit();
-        },
-        handleErr
-      );
-    }
-    return onSnapshot(
-      src as Query,
-      { includeMetadataChanges: requireServer },
-      (snap) => {
-        if (!accept(snap.metadata.fromCache)) return;
-        const m = new Map<string, T>();
-        snap.forEach((d) => m.set(d.id, { ...(d.data() as object), id: d.id } as T));
-        buckets[idx] = m;
-        received[idx] = true;
-        emit();
-      },
-      handleErr
-    );
-  });
-
-  return () => {
-    timers.forEach(clearTimeout);
-    unsubs.forEach((u) => u());
-  };
-}
+const toImam = (r: Row): ImamProfile => {
+  const imam = fromRow<ImamProfile>(r);
+  return { ...imam, photo: imam.photo ?? '' };
+};
+const toMosque = (r: Row): MosqueJob => fromRow<MosqueJob>(r);
 
 const byDesc = <T,>(key: (x: T) => string | undefined) => (a: T, b: T) =>
   (key(b) || '').localeCompare(key(a) || '');
+
+/** A random object name (the address of a public photo must not be guessable). */
+export const randomName = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
+  return (await fetch(dataUrl)).blob();
+}
+
+export async function uploadObject(bucket: string, path: string, body: Blob, contentType: string) {
+  await must(supabase.storage.from(bucket).upload(path, body, { contentType, cacheControl: '31536000', upsert: false }));
+  return path;
+}
+
+/** Deletes Storage objects; a failure is not critical (the nightly clean-up removes files no row uses). */
+export async function removeObjects(objects: { bucket: string; path: string | null | undefined }[]) {
+  const byBucket = new Map<string, string[]>();
+  for (const o of objects) if (o.path) byBucket.set(o.bucket, [...(byBucket.get(o.bucket) ?? []), o.path]);
+  await Promise.all(
+    Array.from(byBucket, ([bucket, paths]) =>
+      supabase.storage.from(bucket).remove(paths).then(({ error }) => {
+        if (error) console.warn('[storage] remove', error.message);
+      })
+    )
+  );
+}
+
+/** Uploads a compressed picture (data URL) to the public "photos" bucket; '' → no picture (null). */
+export async function uploadPhoto(ownerUid: string, kind: 'imam' | 'mosque' | 'announcement', dataUrl: string): Promise<string | null> {
+  if (!dataUrl) return null;
+  const blob = await dataUrlToBlob(dataUrl);
+  const type = ['image/png', 'image/webp'].includes(blob.type) ? blob.type : 'image/jpeg';
+  const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
+  const folder = kind === 'announcement' ? 'announcements' : ownerUid;
+  return uploadObject('photos', `${folder}/${kind}-${randomName()}.${ext}`, blob, type);
+}
+
+/** Path in the "photos" bucket of a picture's public address (to delete it when it is replaced). */
+export function photoPathOf(url: string | undefined): string | null {
+  const marker = '/storage/v1/object/public/photos/';
+  if (!url || !url.includes(marker)) return null;
+  return url.slice(url.indexOf(marker) + marker.length).split('/').map(decodeURIComponent).join('/');
+}
+
+// ---------------------------------------------------------------------------
+// Live data
+// ---------------------------------------------------------------------------
 
 export interface PlatformData {
   imams: ImamProfile[];
@@ -150,7 +97,7 @@ export interface PlatformData {
   reports: ReportItem[];
   feedback: FeedbackItem[];
   loading: boolean;
-  /** Which data failed to load and why (Firestore error code), e.g. { source: 'البلاغات', code: 'permission-denied' }. */
+  /** Which data failed to load and why (error code), e.g. { source: 'البلاغات', code: 'permission-denied' }. */
   error: { source: string; code: string } | null;
 }
 
@@ -161,38 +108,6 @@ interface PublicCatalogCounts {
   approvedMosques: number;
 }
 
-const isCount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-
-async function cachedPublicCounts(): Promise<PublicCatalogCounts | null> {
-  const url = import.meta.env.VITE_PUBLIC_COUNTS_URL;
-  if (!url || url === 'off') return null;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const snapshot: unknown = await response.json();
-    if (!snapshot || typeof snapshot !== 'object' || !('counts' in snapshot)) throw new Error('Invalid snapshot');
-    const counts = snapshot.counts;
-    if (!counts || typeof counts !== 'object') throw new Error('Invalid counts');
-    if (!('imams' in counts) || !('mosques' in counts) || !('approvedImams' in counts) || !('approvedMosques' in counts)) {
-      throw new Error('Missing counts');
-    }
-    const { imams, mosques, approvedImams, approvedMosques } = counts;
-    if (!isCount(imams) || !isCount(mosques) || !isCount(approvedImams) || !isCount(approvedMosques)
-      || imams > approvedImams || mosques > approvedMosques) {
-      throw new Error('Invalid counts');
-    }
-    return { imams, mosques, approvedImams, approvedMosques };
-  } catch (error) {
-    console.warn('[public-counts] Cache unavailable:', error);
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
 export function usePublicCatalogCounts(enabled: boolean) {
   const [counts, setCounts] = useState<PublicCatalogCounts | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -201,39 +116,26 @@ export function usePublicCatalogCounts(enabled: boolean) {
     if (!enabled) return;
     let cancelled = false;
     setError(null);
-    const load = async () => {
-      if (publicSnapshotEnabled) {
-        const cached = await cachedPublicCounts();
-        if (!cancelled) setCounts(cached);
-        return;
-      }
-      const imams = query(collection(db, 'imams'), where('approvalStatus', '==', 'approved'));
-      const mosques = query(collection(db, 'mosques'), where('approvalStatus', '==', 'approved'));
-      const [allImams, pausedImams, allMosques, closedMosques] = await Promise.all([
-        getCountFromServer(imams),
-        getCountFromServer(query(imams, where('availabilityState', '==', 'paused'))),
-        getCountFromServer(mosques),
-        getCountFromServer(query(mosques, where('activeState', '==', 'closed'))),
-      ]);
-      if (cancelled) return;
-      const approvedImams = allImams.data().count;
-      const approvedMosques = allMosques.data().count;
-      setCounts({ imams: approvedImams - pausedImams.data().count, mosques: approvedMosques - closedMosques.data().count, approvedImams, approvedMosques });
+    must(supabase.rpc('public_counts'))
+      .then((c) => {
+        if (!cancelled) setCounts(c as PublicCatalogCounts);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('[data] public catalog counts:', err);
+        setError(toDataError(err).code);
+      });
+    return () => {
+      cancelled = true;
     };
-    void load().catch((err: Error) => {
-      if (cancelled) return;
-      console.error('[Firestore] public catalog counts:', err);
-      setError((err as { code?: string }).code || err.message);
-    });
-    return () => { cancelled = true; };
   }, [enabled]);
 
   return { counts: enabled ? counts : null, error: enabled ? error : null };
 }
 
 /**
- * Loads everything the current user is allowed to see, live.
- * The queries mirror firestore.rules exactly — if you change one, change the other.
+ * Loads everything the current user is allowed to see, live. Row level security decides what each query may
+ * return; the filters keep each list to what the page needs (as the Firestore queries did).
  */
 export function usePlatformData(
   uid: string | null, role: UserRole, loadImams = true, loadMosques = true,
@@ -246,99 +148,113 @@ export function usePlatformData(
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [error, setError] = useState<PlatformData['error']>(null);
-  const cachedCatalog = role !== 'admin' && publicSnapshotEnabled;
-  const catalog = usePublicSnapshot('catalog', cachedCatalog && (loadImams || loadMosques));
   const sourceKey = `${uid ?? ''}:${role}`;
+  const isAdmin = role === 'admin';
   const ownImam = !!uid && role === 'imam';
   const ownMosques = !!uid && role === 'mosque';
 
+  const reportError = (source: string) => (err: Error) => {
+    // A listener from the previous account (just after signing in/out) may fail before it is replaced; ignore it.
+    if ((auth.currentUser?.uid ?? null) !== uid) return;
+    console.error(`[data] ${source}:`, err);
+    setError({ source, code: (err as { code?: string }).code || err.message });
+  };
+
   useEffect(() => {
     if (!loadImams && !ownImam) return;
-    const isAdmin = role === 'admin';
-    const col = collection(db, 'imams');
-    const sources: Source[] = !loadImams ? [] : isAdmin ? [col] : cachedCatalog ? [] : [query(col, where('approvalStatus', '==', 'approved'))];
-    if (!isAdmin && uid && role === 'imam') sources.push(doc(db, 'imams', uid));
-    return subscribeMerged<ImamProfile>(sources, (items) => {
-      setImamResult({ key: sourceKey, items: items.sort(byDesc((i) => i.createdAt)) });
-    }, (err) => {
-      if ((auth.currentUser?.uid ?? null) !== uid) return;
-      console.error('[Firestore] الأئمة:', err);
-      setError({ source: 'الأئمة', code: (err as { code?: string }).code || err.message });
-    });
-  }, [uid, role, sourceKey, loadImams, cachedCatalog, ownImam]);
+    const load = async () => {
+      let q = supabase.from('imams').select('*');
+      if (!isAdmin) {
+        if (loadImams && ownImam) q = q.or(`approval_status.eq.approved,id.eq.${uid}`);
+        else if (loadImams) q = q.eq('approval_status', 'approved');
+        else q = q.eq('id', uid!);
+      }
+      return fromRows<Row>(await must(q)).map(toImam).sort(byDesc((i) => i.createdAt));
+    };
+    // Admins and the owner see changes at once; the public list is refreshed on return to the page.
+    const watch: Watch[] = isAdmin ? [{ table: 'imams' }] : ownImam ? [{ table: 'imams', filter: `owner_uid=eq.${uid}` }] : [];
+    return subscribeLive(watch, load, (items) => setImamResult({ key: sourceKey, items }), reportError('الأئمة'), watch.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, role, sourceKey, loadImams, ownImam]);
 
   useEffect(() => {
     if (!loadMosques && !ownMosques) return;
-    const isAdmin = role === 'admin';
-    const col = collection(db, 'mosques');
-    const sources: Source[] = !loadMosques ? [] : isAdmin ? [col] : cachedCatalog ? [] : [query(col, where('approvalStatus', '==', 'approved'))];
-    if (!isAdmin && uid && role === 'mosque') sources.push(query(col, where('ownerUid', '==', uid)));
-    return subscribeMerged<MosqueJob>(sources, (items) => {
-      setMosqueResult({ key: sourceKey, items: items.sort(byDesc((m) => m.createdAt)) });
-    }, (err) => {
-      if ((auth.currentUser?.uid ?? null) !== uid) return;
-      console.error('[Firestore] المساجد:', err);
-      setError({ source: 'المساجد', code: (err as { code?: string }).code || err.message });
-    });
-  }, [uid, role, sourceKey, loadMosques, cachedCatalog, ownMosques]);
+    const load = async () => {
+      let q = supabase.from('mosques').select('*');
+      if (!isAdmin) {
+        if (loadMosques && ownMosques) q = q.or(`approval_status.eq.approved,owner_uid.eq.${uid}`);
+        else if (loadMosques) q = q.eq('approval_status', 'approved');
+        else q = q.eq('owner_uid', uid!);
+      }
+      return fromRows<Row>(await must(q)).map(toMosque).sort(byDesc((m) => m.createdAt));
+    };
+    const watch: Watch[] = isAdmin ? [{ table: 'mosques' }] : ownMosques ? [{ table: 'mosques', filter: `owner_uid=eq.${uid}` }] : [];
+    return subscribeLive(watch, load, (items) => setMosqueResult({ key: sourceKey, items }), reportError('المساجد'), watch.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, role, sourceKey, loadMosques, ownMosques]);
 
   useEffect(() => {
-    const isAdmin = role === 'admin';
     setError(null);
-    const onError = (source: string) => (err: Error) => {
-      // A listener from the previous account (just after signing in/out) may fail before it is replaced; ignore it.
-      if ((auth.currentUser?.uid ?? null) !== uid) return;
-      const code = (err as { code?: string }).code || err.message;
-      console.error(`[Firestore] ${source}:`, err);
-      setError({ source, code });
-    };
-
-    // Applications
-    const appsCol = collection(db, 'applications');
-    const appSources: Source[] = [];
-    if (loadApplications) {
-      if (isAdmin) appSources.push(appsCol);
-      else if (uid && role === 'imam') appSources.push(query(appsCol, where('imamUid', '==', uid)));
-      else if (uid && role === 'mosque') appSources.push(query(appsCol, where('mosqueOwnerUid', '==', uid)));
+    const unsubs: (() => void)[] = [];
+    if (loadApplications && (isAdmin || (uid && (role === 'imam' || role === 'mosque')))) {
+      const column = role === 'imam' ? 'imam_uid' : 'mosque_owner_uid';
+      unsubs.push(subscribeLive(
+        // Applications are not in the Realtime publication (a deletion would reveal who applied where): a
+        // per-user signal row tells when they changed.
+        [{ table: 'live_signals', filter: `uid=eq.${isAdmin ? 'admin' : uid}` }],
+        async () => {
+          let q = supabase.from('applications').select('*');
+          if (!isAdmin) q = q.eq(column, uid!);
+          return fromRows<Application>(await must(q)).sort(byDesc((a) => a.appliedAt));
+        },
+        setApplications,
+        reportError('طلبات الترشح')
+      ));
+    } else setApplications([]);
+    if (isAdmin && loadAdminData) {
+      unsubs.push(subscribeLive(
+        [{ table: 'reports' }],
+        async () => fromRows<ReportItem>(await must(supabase.from('reports').select('*'))).sort(byDesc((r) => r.reportedAt)),
+        setReports,
+        reportError('البلاغات')
+      ));
+      unsubs.push(subscribeLive(
+        [{ table: 'feedback' }],
+        async () => fromRows<FeedbackItem>(await must(supabase.from('feedback').select('*'))).sort(byDesc((f) => f.createdAt)),
+        setFeedback,
+        reportError('رسائل الزوار')
+      ));
+    } else {
+      setReports([]);
+      setFeedback([]);
     }
-
-    // Reports (admin only)
-    const reportSources: Source[] = isAdmin && loadAdminData ? [collection(db, 'reports')] : [];
-    const feedbackSources: Source[] = isAdmin && loadAdminData ? [collection(db, 'feedback')] : [];
-
-    const unsubs = [
-      subscribeMerged<Application>(appSources, (items) => setApplications(items.sort(byDesc((a) => a.appliedAt))), onError('طلبات الترشح')),
-      subscribeMerged<ReportItem>(reportSources, (items) => setReports(items.sort(byDesc((r) => r.reportedAt))), onError('البلاغات')),
-      subscribeMerged<FeedbackItem>(feedbackSources, (items) => setFeedback(items.sort(byDesc((f) => f.createdAt))), onError('رسائل الزوار')),
-    ];
     return () => unsubs.forEach((u) => u());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, role, loadApplications, loadAdminData]);
 
   useEffect(() => {
-    const msgCol = collection(db, 'messages');
-    const msgSources: Source[] = [];
-    if (uid && role !== 'visitor') msgSources.push(query(msgCol, where('participants', 'array-contains', uid)));
-    if (role === 'admin') msgSources.push(query(msgCol, where('receiverUid', '==', ADMIN_INBOX)));
-    return subscribeMerged<PlatformMessage>(msgSources, (items) => setMessages(items.sort(byDesc((m) => m.sentAt))), (err) => {
-      if ((auth.currentUser?.uid ?? null) !== uid) return;
-      console.error('[Firestore] الرسائل:', err);
-      setError({ source: 'الرسائل', code: (err as { code?: string }).code || err.message });
-    });
+    if (!uid || role === 'visitor') {
+      setMessages([]);
+      return;
+    }
+    // Mine (sent or received), and for admins also the platform's inbox.
+    const filter = role === 'admin' ? `participants.cs.{${uid}},receiver_uid.eq.${ADMIN_INBOX}` : `participants.cs.{${uid}}`;
+    return subscribeLive(
+      [{ table: 'messages' }],
+      async () => fromRows<PlatformMessage>(await must(supabase.from('messages').select('*').or(filter))).sort(byDesc((m) => m.sentAt)),
+      setMessages,
+      reportError('الرسائل')
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, role]);
 
-  const merge = <T extends { id: string }>(publicItems: T[], ownItems: T[]) =>
-    Array.from(new Map([...publicItems, ...ownItems].map((item) => [item.id, item])).values());
-  const imams = useMemo(() => {
-    const own = (loadImams || ownImam) && imamResult?.key === sourceKey ? imamResult.items : [];
-    return cachedCatalog && loadImams ? merge(catalog.snapshot?.imams ?? [], own).sort(byDesc((i) => i.createdAt)) : own;
-  }, [loadImams, ownImam, imamResult, sourceKey, cachedCatalog, catalog.snapshot]);
-  const mosques = useMemo(() => {
-    const own = (loadMosques || ownMosques) && mosqueResult?.key === sourceKey ? mosqueResult.items : [];
-    return cachedCatalog && loadMosques ? merge(catalog.snapshot?.mosques ?? [], own).sort(byDesc((m) => m.createdAt)) : own;
-  }, [loadMosques, ownMosques, mosqueResult, sourceKey, cachedCatalog, catalog.snapshot]);
-  const publicCacheError = useMemo(
-    () => cachedCatalog && catalog.error && !catalog.snapshot ? { source: 'القوائم العامة', code: catalog.error } : null,
-    [cachedCatalog, catalog.error, catalog.snapshot]
+  const imams = useMemo(
+    () => ((loadImams || ownImam) && imamResult?.key === sourceKey ? imamResult.items : []),
+    [loadImams, ownImam, imamResult, sourceKey]
+  );
+  const mosques = useMemo(
+    () => ((loadMosques || ownMosques) && mosqueResult?.key === sourceKey ? mosqueResult.items : []),
+    [loadMosques, ownMosques, mosqueResult, sourceKey]
   );
   return {
     imams,
@@ -347,14 +263,32 @@ export function usePlatformData(
     messages,
     reports,
     feedback,
-    loading: (loadImams && imamResult?.key !== sourceKey) || (loadMosques && mosqueResult?.key !== sourceKey)
-      || (cachedCatalog && (loadImams || loadMosques) && !catalog.snapshot && !catalog.error),
-    error: error ?? publicCacheError,
+    loading: (loadImams && imamResult?.key !== sourceKey) || (loadMosques && mosqueResult?.key !== sourceKey),
+    error,
   };
 }
 
+/** One imam profile or mosque ad, live (shared links #/imam/{id}, #/mosque/{id}). null = not found or not allowed. */
+export function subscribeRecord<K extends 'imam' | 'mosque'>(
+  kind: K,
+  id: string,
+  onData: (item: (K extends 'imam' ? ImamProfile : MosqueJob) | null) => void,
+  onError: (err: Error) => void
+) {
+  const table = kind === 'imam' ? 'imams' : 'mosques';
+  return subscribeLive(
+    [{ table, filter: `id=eq.${id}` }],
+    async () => {
+      const row = await maybe(supabase.from(table).select('*').eq('id', id).maybeSingle());
+      return (row ? (kind === 'imam' ? toImam(row) : toMosque(row)) : null) as (K extends 'imam' ? ImamProfile : MosqueJob) | null;
+    },
+    onData,
+    onError
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Contact details (loaded on demand, protected by security rules)
+// Contact details (loaded on demand, protected by row level security)
 // ---------------------------------------------------------------------------
 
 const contactCache = new Map<string, ImamContact | MosqueContact | null>();
@@ -365,7 +299,8 @@ export function clearContactCache() {
 
 /**
  * Loads the private contact details of an imam or a mosque.
- * Returns `denied: true` if the security rules refuse access (e.g. a visitor).
+ * `denied: true` if the request is refused. A contact the viewer may not see is simply not returned (shown as
+ * missing); `enabled`, computed like the policies, keeps that case to stale permissions.
  */
 export function useContact<T extends ImamContact | MosqueContact>(
   kind: 'imam' | 'mosque',
@@ -390,9 +325,12 @@ export function useContact<T extends ImamContact | MosqueContact>(
     }
     let cancelled = false;
     setState({ contact: null, loading: true, denied: false });
-    getDoc(doc(db, kind === 'imam' ? 'imamContacts' : 'mosqueContacts', id))
-      .then((snap) => {
-        const data = snap.exists() ? (snap.data() as T) : null;
+    const query = kind === 'imam'
+      ? supabase.from('imam_contacts').select('owner_uid, phone, whatsapp, email').eq('imam_id', id).maybeSingle()
+      : supabase.from('mosque_contacts').select('owner_uid, contact_person, phone, whatsapp, email').eq('mosque_id', id).maybeSingle();
+    must(query)
+      .then((row) => {
+        const data = row ? fromRow<T>(row as Row) : null;
         contactCache.set(key, data);
         if (!cancelled) setState({ contact: data, loading: false, denied: false });
       })
@@ -414,26 +352,23 @@ export function useContact<T extends ImamContact | MosqueContact>(
 
 /**
  * Creates the account's profile. If one already exists (the site could not read it, e.g. a bad connection, and
- * showed the onboarding again), it is left as it is and 'exists' is returned: overwriting it is refused by the
- * rules anyway («ليست لديك صلاحية»).
+ * showed the onboarding again), it is left as it is and 'exists' is returned.
  */
 export async function createUserProfile(profile: UserProfile): Promise<'created' | 'exists'> {
-  const ref = doc(db, 'users', profile.uid);
-  if ((await getDocFromServer(ref)).exists()) return 'exists';
-  await setDoc(ref, profile);
+  if (await maybe(supabase.from('users').select('uid').eq('uid', profile.uid).maybeSingle())) return 'exists';
+  const { error } = await supabase.from('users').insert(toRow({ ...profile }));
+  if (error?.code === '23505') return 'exists';
+  if (error) throw toDataError(error);
   return 'created';
 }
 
 // ---------------------------------------------------------------------------
-// File helpers
+// Private documents (visa, certificates): bucket "private-docs", owner and admins only
 // ---------------------------------------------------------------------------
 
-// Private documents (visa, certificates) are stored in Firestore as base64 chunks:
-// Cloud Storage is not enabled for this project (uploads there never finished).
-// privateDocs/{imamId}_{kind} holds the details, privateDocs/{id}/chunks/{n} the data — owner and admins only.
 const MAX_DOC_SIZE = 2 * 1024 * 1024; // 2 MB
-const DOC_CHUNK = 700_000;
 const ALLOWED_DOC_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+/** imams.visaFilePath / certsFilePath = "privateDocs/{imamId}_{kind}", the id of the document in private_docs. */
 export const PRIVATE_DOC_PREFIX = 'privateDocs/';
 
 export function validateDocumentFile(file: File): string | null {
@@ -444,80 +379,36 @@ export function validateDocumentFile(file: File): string | null {
   return null;
 }
 
-async function readAsBase64(file: Blob): Promise<string> {
-  const url = await new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error('تعذر قراءة الملف.'));
-    r.readAsDataURL(file);
-  });
-  return url.slice(url.indexOf(',') + 1);
-}
-
 async function uploadPrivateDocument(ownerUid: string, imamId: string, kind: 'visa' | 'certs', file: File) {
+  let blob: Blob = file;
   let mime = file.type;
-  let b64: string;
   if (mime.startsWith('image/')) {
-    const dataUrl = await compressImage(file, 1600, 1_200_000);
+    blob = await dataUrlToBlob(await compressImage(file, 1600, 1_200_000));
     mime = 'image/jpeg';
-    b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
-  } else {
-    b64 = await readAsBase64(file);
   }
-  const chunks = Array.from({ length: Math.ceil(b64.length / DOC_CHUNK) }, (_, i) => b64.slice(i * DOC_CHUNK, (i + 1) * DOC_CHUNK));
-  if (chunks.length > 4) throw new Error('الملف كبير جداً بعد المعالجة (الحد 2 ميغابايت).');
+  if (blob.size > 2_200_000) throw new Error('الملف كبير جداً بعد المعالجة (الحد 2 ميغابايت).');
   const id = `${imamId}_${kind}`;
-  const old = await getDoc(doc(db, 'privateDocs', id)).catch(() => null);
-  const oldCount = old?.exists() ? Number(old.data().chunkCount) || 0 : 0;
-  const batch = writeBatch(db);
-  batch.set(doc(db, 'privateDocs', id), {
-    ownerUid,
-    imamId,
-    kind,
-    name: file.name.slice(0, 150),
-    mime,
-    size: Math.round((b64.length * 3) / 4),
-    chunkCount: chunks.length,
-    createdAt: nowIso(),
-  });
-  chunks.forEach((data, i) => batch.set(doc(db, 'privateDocs', id, 'chunks', String(i)), { data }));
-  for (let i = chunks.length; i < oldCount; i++) batch.delete(doc(db, 'privateDocs', id, 'chunks', String(i)));
-  await batch.commit();
-  return { path: `${PRIVATE_DOC_PREFIX}${id}`, name: file.name.slice(0, 150) };
-}
-
-async function deletePrivateDocument(path?: string) {
-  if (!path?.startsWith(PRIVATE_DOC_PREFIX)) return; // old Cloud Storage paths: nothing stored there
-  const id = path.slice(PRIVATE_DOC_PREFIX.length);
-  try {
-    const meta = await getDoc(doc(db, 'privateDocs', id));
-    const n = meta.exists() ? Number(meta.data().chunkCount) || 0 : 0;
-    const batch = writeBatch(db);
-    for (let i = 0; i < n; i++) batch.delete(doc(db, 'privateDocs', id, 'chunks', String(i)));
-    batch.delete(doc(db, 'privateDocs', id));
-    await batch.commit();
-  } catch {
-    // Already gone or no permission — not critical.
-  }
+  const old = await maybe(supabase.from('private_docs').select('storage_path').eq('id', id).maybeSingle()).catch(() => null);
+  const ext = mime === 'application/pdf' ? 'pdf' : 'jpg';
+  const path = await uploadObject('private-docs', `${ownerUid}/${id}-${randomName()}.${ext}`, new Blob([blob], { type: mime }), mime);
+  const name = file.name.slice(0, 150);
+  await must(supabase.from('private_docs').upsert({ id, owner_uid: ownerUid, imam_id: imamId, kind, name, mime, size: blob.size, storage_path: path }));
+  if (old?.storage_path && old.storage_path !== path) await removeObjects([{ bucket: 'private-docs', path: old.storage_path }]);
+  return { path: `${PRIVATE_DOC_PREFIX}${id}`, name };
 }
 
 /** Opens a private document (owner or admin) in a new tab / download. */
 export async function openPrivateDocument(path: string) {
   if (!path.startsWith(PRIVATE_DOC_PREFIX)) throw new Error('هذا الملف رُفع بنسخة قديمة ولم يُحفظ. ارفعه من جديد.');
   const id = path.slice(PRIVATE_DOC_PREFIX.length);
-  const meta = await getDoc(doc(db, 'privateDocs', id));
-  if (!meta.exists()) throw new Error('الملف غير موجود.');
-  const { chunkCount, mime, name } = meta.data() as { chunkCount: number; mime: string; name: string };
-  const parts = await Promise.all(Array.from({ length: chunkCount }, (_, i) => getDoc(doc(db, 'privateDocs', id, 'chunks', String(i)))));
-  const bin = atob(parts.map((p) => (p.data()?.data as string) || '').join(''));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const meta = await maybe(supabase.from('private_docs').select('storage_path, mime').eq('id', id).maybeSingle());
+  if (!meta) throw new Error('الملف غير موجود.');
+  const blob = await must(supabase.storage.from('private-docs').download(meta.storage_path));
+  const url = URL.createObjectURL(new Blob([blob], { type: meta.mime }));
   const a = document.createElement('a');
   a.href = url;
   a.target = '_blank';
-  a.download = `${id}.${mime === 'application/pdf' ? 'pdf' : 'jpg'}`;
-  void name;
+  a.download = `${id}.${meta.mime === 'application/pdf' ? 'pdf' : 'jpg'}`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -568,116 +459,117 @@ export async function saveImam(params: {
 }): Promise<string> {
   const { existing, fields, contact, files, actorUid, actorIsAdmin } = params;
 
-  // Self-registered imams: document id === uid (one profile per account).
-  const id = existing?.id ?? (actorIsAdmin ? doc(collection(db, 'imams')).id : actorUid);
   const ownerUid = existing?.ownerUid ?? actorUid;
+  const data: Row = toRow({ ...fields, age: Math.round(Number(fields.age)) || 0 });
+  const oldPhoto = photoPathOf(existing?.photo);
+  if (files.photo !== undefined) data.photo_path = await uploadPhoto(ownerUid, 'imam', files.photo);
 
-  const data: Record<string, unknown> = {
-    ...fields,
-    age: Math.round(Number(fields.age)),
-    updatedAt: nowIso(),
+  const save = async (imamId: string | null, extra: Row, create: boolean) =>
+    (await must(supabase.rpc('save_imam', { p_id: imamId, p_fields: { ...data, ...extra }, p_contact: contact, p_create: create }))) as string;
+  const uploadDocs = async (imamId: string) => {
+    const docs: Row = {};
+    if (files.visaFile) {
+      const up = await uploadPrivateDocument(ownerUid, imamId, 'visa', files.visaFile);
+      docs.visa_file_path = up.path;
+      docs.visa_file_name = up.name;
+    }
+    if (files.certsFile) {
+      const up = await uploadPrivateDocument(ownerUid, imamId, 'certs', files.certsFile);
+      docs.certs_file_path = up.path;
+      docs.certs_file_name = up.name;
+    }
+    return docs;
   };
-  if (files.photo !== undefined) data.photo = files.photo;
 
-  // Private documents go to Firestore (owner and admins only).
-  if (files.visaFile) {
-    const up = await uploadPrivateDocument(ownerUid, id, 'visa', files.visaFile);
-    data.visaFilePath = up.path;
-    data.visaFileName = up.name;
-    if (existing?.visaFilePath !== up.path) await deletePrivateDocument(existing?.visaFilePath);
-  }
-  if (files.certsFile) {
-    const up = await uploadPrivateDocument(ownerUid, id, 'certs', files.certsFile);
-    data.certsFilePath = up.path;
-    data.certsFileName = up.name;
-    if (existing?.certsFilePath !== up.path) await deletePrivateDocument(existing?.certsFilePath);
-  }
-
-  const batch = writeBatch(db);
+  let id: string;
   if (existing) {
-    batch.set(doc(db, 'imams', id), data, { merge: true });
+    id = await save(existing.id, await uploadDocs(existing.id), false);
   } else {
-    batch.set(doc(db, 'imams', id), {
-      photo: '',
-      ...data,
-      ownerUid,
-      approvalStatus: actorIsAdmin ? 'approved' : 'pending',
-      isVerified: actorIsAdmin,
-      createdAt: nowIso(),
-    });
+    // Self-registered imams: id = uid (one profile per account); an admin's new profile gets its id from the
+    // database. The profile exists before its documents (the policies check who owns the profile).
+    id = await save(actorIsAdmin ? null : actorUid, {}, true);
+    const docs = await uploadDocs(id);
+    if (Object.keys(docs).length) await save(id, docs, false);
   }
-  batch.set(doc(db, 'imamContacts', id), { ...contact, ownerUid });
-  await batch.commit();
+  if (files.photo !== undefined && oldPhoto && oldPhoto !== data.photo_path) await removeObjects([{ bucket: 'photos', path: oldPhoto }]);
   contactCache.delete(`imam:${id}`);
   return id;
 }
 
 export async function updateImamAvailability(id: string, availabilityState: AvailabilityState) {
-  await updateDoc(doc(db, 'imams', id), { availabilityState, updatedAt: nowIso() });
+  await must(supabase.from('imams').update({ availability_state: availabilityState }).eq('id', id));
 }
 
 export async function updateImamRamadan(id: string, ramadanNote: string, availableAfterDate: string) {
-  await updateDoc(doc(db, 'imams', id), { ramadanNote, availableAfterDate, updatedAt: nowIso() });
+  await must(supabase.from('imams').update({ ramadan_note: ramadanNote, available_after_date: availableAfterDate }).eq('id', id));
 }
 
 export async function setImamApproval(id: string, status: 'approved' | 'rejected') {
-  await updateDoc(doc(db, 'imams', id), {
-    approvalStatus: status,
-    isVerified: status === 'approved',
-    updatedAt: nowIso(),
-  });
+  await must(supabase.from('imams').update({ approval_status: status, is_verified: status === 'approved' }).eq('id', id));
 }
 
 export async function deleteImam(imam: ImamProfile) {
-  const batch = writeBatch(db);
-  batch.delete(doc(db, 'imams', imam.id));
-  batch.delete(doc(db, 'imamContacts', imam.id));
-  // Only when there is a sample: most imams never recorded one (older rules refused deleting a missing document).
-  if (imam.recitationMeta) batch.delete(doc(db, 'recitations', imam.id));
-  await batch.commit();
+  // The files to remove once the rows are gone (contacts, recitation and documents go with the profile).
+  const [docs, recitation] = await Promise.all([
+    must(supabase.from('private_docs').select('storage_path').eq('imam_id', imam.id)).catch(() => []),
+    maybe(supabase.from('recitations').select('storage_path').eq('imam_id', imam.id).maybeSingle()).catch(() => null),
+  ]);
+  await must(supabase.from('imams').delete().eq('id', imam.id));
   contactCache.delete(`imam:${imam.id}`);
-  await deletePrivateDocument(imam.visaFilePath);
-  await deletePrivateDocument(imam.certsFilePath);
+  await removeObjects([
+    { bucket: 'photos', path: photoPathOf(imam.photo) },
+    { bucket: 'recitations', path: recitation?.storage_path },
+    ...(docs ?? []).map((d) => ({ bucket: 'private-docs', path: d.storage_path as string })),
+  ]);
 }
 
 // ---------------------------------------------------------------------------
-// Recitation sample (audio in recitations/{imamId}, public summary in imams/{imamId}.recitationMeta)
+// Recitation sample (audio in the "recitations" bucket; public summary in imams.recitation_meta, kept by a trigger)
 // ---------------------------------------------------------------------------
 
-/** Saves (or replaces) the imam's recitation sample. */
+/** Saves (or replaces) the imam's recitation sample. `audio` is an MP3 data URL. */
 export async function saveRecitation(imam: Pick<ImamProfile, 'id' | 'ownerUid'>, meta: Omit<RecitationMeta, 'createdAt'>, audio: string) {
-  const createdAt = nowIso();
-  const summary: RecitationMeta = { ...meta, title: meta.title.trim().slice(0, 120), createdAt };
-  const batch = writeBatch(db);
-  batch.set(doc(db, 'recitations', imam.id), { ...summary, ownerUid: imam.ownerUid, audio } satisfies Recitation);
-  batch.update(doc(db, 'imams', imam.id), { recitationMeta: summary, updatedAt: nowIso() });
-  await batch.commit();
-  recitationCache.delete(imam.id);
+  const blob = await dataUrlToBlob(audio);
+  const old = await maybe(supabase.from('recitations').select('storage_path').eq('imam_id', imam.id).maybeSingle()).catch(() => null);
+  const path = await uploadObject('recitations', `${imam.id}/${randomName()}.mp3`, new Blob([blob], { type: 'audio/mpeg' }), 'audio/mpeg');
+  await must(supabase.from('recitations').upsert({
+    imam_id: imam.id,
+    owner_uid: imam.ownerUid,
+    kind: meta.kind,
+    title: meta.title.trim().slice(0, 120),
+    duration_sec: meta.durationSec,
+    visibility: meta.visibility,
+    storage_path: path,
+    size: blob.size,
+  }));
+  if (old?.storage_path && old.storage_path !== path) await removeObjects([{ bucket: 'recitations', path: old.storage_path }]);
+  forgetRecitation(imam.id);
 }
 
 /** Changes who may listen, without re-uploading the audio. */
 export async function setRecitationVisibility(imam: Pick<ImamProfile, 'id' | 'recitationMeta'>, visibility: RecitationMeta['visibility']) {
   if (!imam.recitationMeta) return;
-  const batch = writeBatch(db);
-  batch.update(doc(db, 'recitations', imam.id), { visibility });
-  batch.update(doc(db, 'imams', imam.id), { recitationMeta: { ...imam.recitationMeta, visibility }, updatedAt: nowIso() });
-  await batch.commit();
-  recitationCache.delete(imam.id);
+  await must(supabase.from('recitations').update({ visibility }).eq('imam_id', imam.id));
+  forgetRecitation(imam.id);
 }
 
 export async function deleteRecitation(imamId: string) {
-  const batch = writeBatch(db);
-  batch.delete(doc(db, 'recitations', imamId));
-  batch.update(doc(db, 'imams', imamId), { recitationMeta: null, updatedAt: nowIso() });
-  await batch.commit();
-  recitationCache.delete(imamId);
+  const old = await maybe(supabase.from('recitations').select('storage_path').eq('imam_id', imamId).maybeSingle()).catch(() => null);
+  await must(supabase.from('recitations').delete().eq('imam_id', imamId));
+  await removeObjects([{ bucket: 'recitations', path: old?.storage_path }]);
+  forgetRecitation(imamId);
 }
 
 const recitationCache = new Map<string, string | null>();
+function forgetRecitation(imamId: string) {
+  const url = recitationCache.get(imamId);
+  if (url) URL.revokeObjectURL(url);
+  recitationCache.delete(imamId);
+}
 
 /**
- * Loads the audio of a recitation sample when the viewer opens the profile (never autoplayed).
- * `denied` = the imam's privacy setting does not allow this viewer.
+ * Loads the audio of a recitation sample when the viewer opens the profile (never autoplayed): a local address of
+ * the downloaded MP3. `denied` = the imam's privacy setting does not allow this viewer.
  */
 export function useRecitationAudio(imamId: string | undefined, enabled: boolean, version?: string) {
   const [state, setState] = useState<{ audio: string | null; loading: boolean; denied: boolean }>({ audio: null, loading: false, denied: false });
@@ -692,13 +584,21 @@ export function useRecitationAudio(imamId: string | undefined, enabled: boolean,
     }
     let cancelled = false;
     setState({ audio: null, loading: true, denied: false });
-    getDoc(doc(db, 'recitations', imamId))
-      .then((snap) => {
-        const audio = snap.exists() ? (snap.data() as Recitation).audio : null;
-        recitationCache.set(imamId, audio);
-        if (!cancelled) setState({ audio, loading: false, denied: false });
+    (async () => {
+      // The row (like the audio) is only returned to listeners the imam allows.
+      const row = await maybe(supabase.from('recitations').select('storage_path').eq('imam_id', imamId).maybeSingle());
+      if (!row) return { denied: true, audio: null };
+      const blob = await must(supabase.storage.from('recitations').download(row.storage_path));
+      const url = URL.createObjectURL(new Blob([blob], { type: 'audio/mpeg' }));
+      recitationCache.set(imamId, url);
+      return { denied: false, audio: url };
+    })()
+      .then((r) => {
+        if (!cancelled) setState({ audio: r.audio, loading: false, denied: r.denied });
       })
-      .catch(() => !cancelled && setState({ audio: null, loading: false, denied: true }));
+      .catch(() => {
+        if (!cancelled) setState({ audio: null, loading: false, denied: true });
+      });
     return () => {
       cancelled = true;
     };
@@ -734,74 +634,38 @@ export async function saveMosque(params: {
   actorUid: string;
   actorIsAdmin: boolean;
 }): Promise<string> {
-  const { existing, fields, contact, actorUid, actorIsAdmin } = params;
-  const id = existing?.id ?? doc(collection(db, 'mosques')).id;
+  const { existing, fields, contact, actorUid } = params;
   const ownerUid = existing?.ownerUid ?? actorUid;
-
-  const batch = writeBatch(db);
-  if (existing) {
-    batch.set(doc(db, 'mosques', id), { ...fields, updatedAt: nowIso() }, { merge: true });
-  } else {
-    batch.set(doc(db, 'mosques', id), {
-      ...fields,
-      ownerUid,
-      approvalStatus: actorIsAdmin ? 'approved' : 'pending',
-      ...(actorIsAdmin ? { approvedAt: nowIso() } : {}),
-      createdAt: nowIso(),
-      updatedAt: nowIso(),
-    });
+  const { photo, ...rest } = fields;
+  const data = toRow(rest);
+  // The form passes the current picture's address back when it is not changed.
+  const oldPhoto = photoPathOf(existing?.photo);
+  if (photo !== undefined && photo !== (existing?.photo ?? '')) {
+    data.photo_path = photo.startsWith('data:') ? await uploadPhoto(ownerUid, 'mosque', photo) : photoPathOf(photo);
   }
-  batch.set(doc(db, 'mosqueContacts', id), { ...contact, ownerUid });
-  await batch.commit();
+  const id = (await must(supabase.rpc('save_mosque', { p_id: existing?.id ?? null, p_fields: data, p_contact: contact }))) as string;
+  if ('photo_path' in data && oldPhoto && oldPhoto !== data.photo_path) await removeObjects([{ bucket: 'photos', path: oldPhoto }]);
   contactCache.delete(`mosque:${id}`);
   return id;
 }
 
 /**
- * Approving a mosque also marks its owner as a "verified mosque", which unlocks imam contact details.
+ * Approving a mosque also marks its owner as a "verified mosque" (unlocking imam contact details) and records the
+ * first approval date (the hourly job announces new mosques from it); losing the last approved ad removes the
+ * verification. The database does both (triggers on public.mosques).
  */
-export async function setMosqueApproval(mosque: MosqueJob, status: 'approved' | 'rejected', adminUid: string) {
-  const batch = writeBatch(db);
-  // approvedAt: when it was first approved; the hourly job announces new mosques to the imams from it
-  // (scripts/announce-new-mosques.mjs), so approving again later doesn't announce it twice.
-  batch.update(doc(db, 'mosques', mosque.id), {
-    approvalStatus: status,
-    updatedAt: nowIso(),
-    ...(status === 'approved' && !mosque.approvedAt ? { approvedAt: nowIso() } : {}),
-  });
-  if (status === 'approved' && mosque.ownerUid !== adminUid) {
-    batch.update(doc(db, 'users', mosque.ownerUid), { verified: true });
-  }
-  await batch.commit();
-  if (status === 'rejected' && mosque.ownerUid !== adminUid) await refreshOwnerVerified(mosque.ownerUid);
-}
-
-/**
- * Removes the "verified mosque" flag from an owner who no longer has any approved mosque
- * (after a rejection or a deletion), so they stop seeing imam contact details.
- * Callable by an admin or by the owner (the rules only let owners set verified to false).
- */
-async function refreshOwnerVerified(ownerUid: string) {
-  try {
-    const owned = await getDocs(query(collection(db, 'mosques'), where('ownerUid', '==', ownerUid)));
-    if (owned.docs.some((d) => d.data().approvalStatus === 'approved')) return;
-    await updateDoc(doc(db, 'users', ownerUid), { verified: false });
-  } catch (err) {
-    console.warn('[verified]', err);
-  }
+export async function setMosqueApproval(mosque: MosqueJob, status: 'approved' | 'rejected', _adminUid: string) {
+  await must(supabase.from('mosques').update({ approval_status: status }).eq('id', mosque.id));
 }
 
 export async function setMosqueActive(id: string, activeState: 'active' | 'closed') {
-  await updateDoc(doc(db, 'mosques', id), { activeState, updatedAt: nowIso() });
+  await must(supabase.from('mosques').update({ active_state: activeState }).eq('id', id));
 }
 
-export async function deleteMosque(mosque: Pick<MosqueJob, 'id' | 'ownerUid'>, refreshVerified = true) {
-  const batch = writeBatch(db);
-  batch.delete(doc(db, 'mosques', mosque.id));
-  batch.delete(doc(db, 'mosqueContacts', mosque.id));
-  await batch.commit();
+export async function deleteMosque(mosque: Pick<MosqueJob, 'id' | 'ownerUid'> & { photo?: string }, _refreshVerified = true) {
+  await must(supabase.from('mosques').delete().eq('id', mosque.id));
   contactCache.delete(`mosque:${mosque.id}`);
-  if (refreshVerified && mosque.ownerUid) await refreshOwnerVerified(mosque.ownerUid);
+  await removeObjects([{ bucket: 'photos', path: photoPathOf(mosque.photo) }]);
 }
 
 // ---------------------------------------------------------------------------
@@ -809,25 +673,23 @@ export async function deleteMosque(mosque: Pick<MosqueJob, 'id' | 'ownerUid'>, r
 // ---------------------------------------------------------------------------
 
 export async function applyToMosque(mosque: MosqueJob, imam: ImamProfile, imamUid: string, note: string) {
-  const id = `${mosque.id}_${imamUid}`;
-  const app: Omit<Application, 'id'> = {
-    mosqueId: mosque.id,
-    mosqueOwnerUid: mosque.ownerUid,
-    mosqueName: mosque.mosqueName,
-    imamId: imam.id,
-    imamUid,
-    imamName: imam.name,
-    imamCountry: imam.country,
-    imamRiwaya: imam.riwaya,
-    appliedAt: nowIso(),
+  await must(supabase.from('applications').insert({
+    id: `${mosque.id}_${imamUid}`,
+    mosque_id: mosque.id,
+    mosque_owner_uid: mosque.ownerUid,
+    mosque_name: mosque.mosqueName,
+    imam_id: imam.id,
+    imam_uid: imamUid,
+    imam_name: imam.name,
+    imam_country: imam.country,
+    imam_riwaya: imam.riwaya,
     status: 'pending',
     note: note.trim().slice(0, 2000),
-  };
-  await setDoc(doc(db, 'applications', id), app);
+  }));
 }
 
 export async function setApplicationStatus(id: string, status: ApplicationStatus) {
-  await updateDoc(doc(db, 'applications', id), { status });
+  await must(supabase.from('applications').update({ status }).eq('id', id));
 }
 
 // ---------------------------------------------------------------------------
@@ -837,30 +699,21 @@ export async function setApplicationStatus(id: string, status: ApplicationStatus
 export type NewMessage = Omit<PlatformMessage, 'id' | 'sentAt' | 'isRead' | 'participants'>;
 
 export async function sendMessage(msg: NewMessage) {
-  const clean: Record<string, unknown> = {
+  await must(supabase.from('messages').insert(toRow({
     ...msg,
     subject: msg.subject.trim().slice(0, 200),
     content: msg.content.trim().slice(0, 5000),
     participants: [msg.senderUid, msg.receiverUid],
-    sentAt: nowIso(),
     isRead: false,
-  };
-  // Firestore rejects `undefined` values.
-  Object.keys(clean).forEach((k) => clean[k] === undefined && delete clean[k]);
-  await addDoc(collection(db, 'messages'), clean);
+  })));
 }
 
 export async function markMessageRead(id: string) {
-  try {
-    await updateDoc(doc(db, 'messages', id), { isRead: true, readAt: nowIso() });
-  } catch {
-    // Security rules published before «readAt» existed: still mark it as read.
-    await updateDoc(doc(db, 'messages', id), { isRead: true });
-  }
+  await must(supabase.from('messages').update({ is_read: true, read_at: nowIso() }).eq('id', id));
 }
 
 export async function deleteMessage(id: string) {
-  await deleteDoc(doc(db, 'messages', id));
+  await must(supabase.from('messages').delete().eq('id', id));
 }
 
 // ---------------------------------------------------------------------------
@@ -868,17 +721,16 @@ export async function deleteMessage(id: string) {
 // ---------------------------------------------------------------------------
 
 export async function createReport(report: Omit<ReportItem, 'id' | 'reportedAt' | 'status'>) {
-  await addDoc(collection(db, 'reports'), {
+  await must(supabase.from('reports').insert(toRow({
     ...report,
     reason: report.reason.slice(0, 300),
     details: report.details.trim().slice(0, 2000),
-    reportedAt: nowIso(),
     status: 'pending',
-  });
+  })));
 }
 
 export async function resolveReport(id: string) {
-  await updateDoc(doc(db, 'reports', id), { status: 'reviewed' });
+  await must(supabase.from('reports').update({ status: 'reviewed' }).eq('id', id));
 }
 
 // ---------------------------------------------------------------------------
@@ -887,23 +739,22 @@ export async function resolveReport(id: string) {
 
 export async function sendFeedback(item: Pick<FeedbackItem, 'kind' | 'name' | 'email' | 'message'>) {
   const uid = auth.currentUser?.uid;
-  await addDoc(collection(db, 'feedback'), {
+  await must(supabase.from('feedback').insert({
     kind: item.kind,
     name: item.name.trim().slice(0, 120),
     email: item.email.trim().slice(0, 200),
     message: item.message.trim().slice(0, 3000),
-    ...(uid ? { senderUid: uid } : {}),
-    createdAt: nowIso(),
+    ...(uid ? { sender_uid: uid } : {}),
     status: 'new',
-  });
+  }));
 }
 
 export async function setFeedbackHandled(id: string) {
-  await updateDoc(doc(db, 'feedback', id), { status: 'handled' });
+  await must(supabase.from('feedback').update({ status: 'handled' }).eq('id', id));
 }
 
 export async function deleteFeedback(id: string) {
-  await deleteDoc(doc(db, 'feedback', id));
+  await must(supabase.from('feedback').delete().eq('id', id));
 }
 
 // ---------------------------------------------------------------------------
@@ -917,67 +768,22 @@ export function accountDeletionDate(requestedAt: string): Date {
 
 /**
  * «Delete my account», step 1: hide the imam profile and the mosque ads at once and note the date.
- * Everything is deleted for good ACCOUNT_DELETION_GRACE_DAYS later (daily GitHub job, or «delete now»),
+ * Everything is deleted for good ACCOUNT_DELETION_GRACE_DAYS later (daily job, or «delete now»),
  * unless the user signs in and restores the account first.
  */
-export async function requestAccountDeletion(uid: string) {
-  const restore: NonNullable<UserProfile['deletionRestore']> = { imamAvailability: null, activeMosqueIds: [] };
-  const imamSnap = await getDoc(doc(db, 'imams', uid)).catch(() => null);
-  if (imamSnap?.exists()) {
-    const state = (imamSnap.data() as ImamProfile).availabilityState;
-    if (state !== 'paused') {
-      restore.imamAvailability = state || 'available_now';
-      await updateImamAvailability(uid, 'paused');
-    }
-  }
-  const myMosques = await getDocs(query(collection(db, 'mosques'), where('ownerUid', '==', uid)));
-  for (const m of myMosques.docs) {
-    if ((m.data() as MosqueJob).activeState !== 'closed') {
-      restore.activeMosqueIds.push(m.id);
-      await setMosqueActive(m.id, 'closed');
-    }
-  }
-  await updateDoc(doc(db, 'users', uid), { deletionRequestedAt: nowIso(), deletionRestore: restore });
+export async function requestAccountDeletion(_uid: string) {
+  await must(supabase.rpc('request_account_deletion'));
 }
 
 /** «Restore my account»: cancels the planned deletion and shows the profile / ads again as they were. */
-export async function cancelAccountDeletion(uid: string, profile: UserProfile) {
-  const r = profile.deletionRestore;
-  if (r?.imamAvailability) await updateImamAvailability(uid, r.imamAvailability).catch(() => {});
-  for (const id of r?.activeMosqueIds ?? []) await setMosqueActive(id, 'active').catch(() => {});
-  await updateDoc(doc(db, 'users', uid), { deletionRequestedAt: deleteField(), deletionRestore: deleteField() });
+export async function cancelAccountDeletion(_uid: string, _profile: UserProfile) {
+  await must(supabase.rpc('cancel_account_deletion'));
 }
 
 export async function deleteMyData(uid: string) {
-  // Imam profile (id === uid for self-registered imams)
-  const imamSnap = await getDoc(doc(db, 'imams', uid)).catch(() => null);
-  if (imamSnap?.exists()) {
-    await deleteImam({ ...(imamSnap.data() as ImamProfile), id: uid });
-  }
-
-  // Mosques owned by this user
-  const myMosques = await getDocs(query(collection(db, 'mosques'), where('ownerUid', '==', uid)));
-  for (const m of myMosques.docs) await deleteMosque({ id: m.id, ownerUid: uid }, false);
-
-  // Applications sent as an imam, and applications received as a mosque
-  const myApps = await getDocs(query(collection(db, 'applications'), where('imamUid', '==', uid)));
-  for (const a of myApps.docs) await deleteDoc(a.ref);
-  const receivedApps = await getDocs(query(collection(db, 'applications'), where('mosqueOwnerUid', '==', uid)));
-  for (const a of receivedApps.docs) await deleteDoc(a.ref);
-
-  // Messages sent or received
-  const myMsgs = await getDocs(query(collection(db, 'messages'), where('participants', 'array-contains', uid)));
-  for (const m of myMsgs.docs) await deleteDoc(m.ref);
-
-  // Community: own posts, saved posts and notifications (comments on others' posts stay, under the author's name).
-  const myPosts = await getDocs(query(collection(db, 'posts'), where('authorUid', '==', uid))).catch(() => null);
-  for (const p of myPosts?.docs ?? []) await deleteDoc(p.ref).catch(() => {});
-  for (const sub of ['saved', 'notifications']) {
-    const snap = await getDocs(collection(db, 'users', uid, sub)).catch(() => null);
-    for (const d of snap?.docs ?? []) await deleteDoc(d.ref).catch(() => {});
-  }
-
-  await deleteDoc(doc(db, 'users', uid));
+  // Every row of the account in one transaction; it returns the files to remove.
+  const objects = (await must(supabase.rpc('delete_my_data'))) as { bucket: string; path: string }[];
+  await removeObjects(objects ?? []);
 
   // Finally the Firebase Auth account. The caller re-authenticates first (reauthenticate() in lib/auth),
   // otherwise Firebase refuses with "requires-recent-login" after the data is already gone.
@@ -993,6 +799,7 @@ export async function deleteMyData(uid: string) {
 export function describeError(err: unknown): string {
   const code = (err as { code?: string })?.code || '';
   if (code.includes('permission-denied')) return t('ليست لديك صلاحية لتنفيذ هذا الإجراء.');
+  if (code === 'maintenance') return t('المنصة في صيانة قصيرة: يمكنك التصفح، لكن الحفظ متوقف مؤقتاً. حاول مرة أخرى بعد قليل.');
   if (code.includes('resource-exhausted')) return t('المنصة تشهد إقبالاً كبيراً الآن، فتعذّر تحميل بعض البيانات. حاول مرة أخرى بعد قليل.');
   if (code.includes('unavailable') || code.includes('network')) return t('تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت.');
   if (code.includes('requires-recent-login')) return t('لأسباب أمنية، يرجى تسجيل الخروج ثم الدخول مجدداً وإعادة المحاولة.');
@@ -1020,16 +827,15 @@ export function describeError(err: unknown): string {
 
 /**
  * Admins only: the latest messages between imams and mosques (not the ones with the administration), for the
- * «متابعة التواصل» tab. Read once on demand, not live, to keep Firestore reads low.
+ * «متابعة التواصل» tab. Read once on demand.
  */
 export async function loadMemberConversations(max = 500): Promise<PlatformMessage[]> {
-  const snap = await getDocs(query(collection(db, 'messages'), orderBy('sentAt', 'desc'), limit(max)));
-  return snap.docs
-    .map((d) => ({ id: d.id, ...(d.data() as Omit<PlatformMessage, 'id'>) }))
+  const rows = await must(supabase.from('messages').select('*').order('sent_at', { ascending: false }).limit(max));
+  return fromRows<PlatformMessage>(rows)
     .filter((m) => m.senderType !== 'admin' && m.receiverType !== 'admin' && !m.participants.includes(ADMIN_INBOX));
 }
 
 /** Imam's switch «المساجد الجديدة بالبريد» (read by scripts/announce-new-mosques.mjs). */
 export async function setMosqueAlertEmails(uid: string, on: boolean) {
-  await updateDoc(doc(db, 'users', uid), { mosqueAlertEmails: on });
+  await must(supabase.from('users').update({ mosque_alert_emails: on }).eq('uid', uid));
 }

@@ -1,8 +1,9 @@
 name: Delete accounts after the grace week
 
 # «حذف حسابي» hides the account at once; this job deletes it for good GRACE_DAYS later
-# (unless the user signed in and pressed «استرجاع حسابي»). Runs every day; can also be run by hand.
-# Uses the same FIREBASE_TOKEN secret as "Deploy Firestore rules".
+# (unless the user signed in and pressed «استرجاع حسابي»): its rows and files in Supabase, then the
+# Firebase Auth account. Runs every day; can also be run by hand.
+# Secrets: SUPABASE_SECRET_KEY, FIREBASE_TOKEN.
 
 on:
   schedule:
@@ -22,8 +23,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  SUPABASE_URL: https://pzpluhzagtfzjeuxmcgl.supabase.co
   PROJECT_ID: applied-sunspot-701dl
-  DATABASE_ID: ai-studio-mihrab-c46bc70f-faae-41ff-93c4-7abfe9c33fc3
   GRACE_DAYS: '7'
 
 jobs:
@@ -42,10 +43,11 @@ jobs:
         id: token
         env:
           FB_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "$FB_TOKEN" ]; then
-            echo "### ⚠️ FIREBASE_TOKEN is missing — no account was deleted" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$FB_TOKEN" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then
+            echo "### ⚠️ FIREBASE_TOKEN or SUPABASE_SECRET_KEY is missing — no account was deleted" >> "$GITHUB_STEP_SUMMARY"
             echo "skip=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -63,5 +65,6 @@ jobs:
         if: steps.token.outputs.skip != '1'
         env:
           ACCESS_TOKEN: ${{ steps.token.outputs.access }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
         run: node scripts/purge-deleted-accounts.mjs

@@ -4,7 +4,10 @@ name: Hourly jobs
 #  1. Welcome new imams and mosque accounts: one welcome message in their inbox on the platform, and once by e-mail.
 #  2. Announce each newly approved mosque to the imams (inbox message and e-mail).
 #  3. E-mail contact messages: each new «راسل الإدارة» message to admin@aemmah.com, Reply-To the visitor.
-# All read only what is new since the last run (jobState in Firestore). Secrets: FIREBASE_TOKEN, RESEND_API_KEY.
+#  4. Supabase role claim for any Firebase account that does not have it yet (safety net of supabase/functions/firebase-role).
+#  5. Health check of the database, files and functions (fails, so GitHub e-mails the owner, when something is wrong).
+# All read only what is new since the last run (job_state in Supabase).
+# Secrets: SUPABASE_SECRET_KEY, RESEND_API_KEY, FIREBASE_TOKEN (step 4 only).
 
 on:
   schedule:
@@ -24,8 +27,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  SUPABASE_URL: https://pzpluhzagtfzjeuxmcgl.supabase.co
+  SUPABASE_PUBLISHABLE_KEY: sb_publishable_OGrFVgZAWgFQLpvl2VuhgQ__U4AvvsE
   PROJECT_ID: applied-sunspot-701dl
-  DATABASE_ID: ai-studio-mihrab-c46bc70f-faae-41ff-93c4-7abfe9c33fc3
   DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
 
 jobs:
@@ -40,15 +44,14 @@ jobs:
         with:
           node-version: 22
 
-      - name: Get an access token
-        id: token
+      - name: Check the secrets
+        id: secrets
         env:
-          FB_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
-          set -euo pipefail
-          if [ -z "$FB_TOKEN" ]; then
-            echo "### ⚠️ FIREBASE_TOKEN is missing — nothing was sent" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$SUPABASE_SECRET_KEY" ]; then
+            echo "### ⚠️ SUPABASE_SECRET_KEY is missing — nothing was done" >> "$GITHUB_STEP_SUMMARY"
             echo "skip=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -56,6 +59,46 @@ jobs:
             echo "### ⚠️ RESEND_API_KEY is missing — no e-mail was sent" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "resend=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Welcome new imams and mosques
+        if: steps.secrets.outputs.skip != '1'
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SINCE: '2026-12-01'
+        run: node scripts/welcome-new-members.mjs
+
+      # Runs even if the welcome step failed.
+      - name: Announce new mosques to the imams
+        if: ${{ !cancelled() && steps.secrets.outputs.skip != '1' }}
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SINCE: '2026-12-11'
+        run: node scripts/announce-new-mosques.mjs
+
+      - name: E-mail contact messages
+        if: ${{ !cancelled() && steps.secrets.outputs.skip != '1' && steps.secrets.outputs.resend == '1' }}
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SINCE: '2026-12-02'
+        run: node scripts/email-feedback.mjs
+
+      - name: Get a Google access token
+        id: token
+        if: ${{ !cancelled() }}
+        env:
+          FB_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FB_TOKEN" ]; then
+            echo "### ⚠️ FIREBASE_TOKEN is missing — role claims not checked" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           # Exchange the firebase-tools refresh token for an access token (public firebase-tools OAuth client).
           ACCESS=$(curl -sS -X POST https://oauth2.googleapis.com/token \
@@ -67,30 +110,14 @@ jobs:
           echo "::add-mask::$ACCESS"
           echo "access=$ACCESS" >> "$GITHUB_OUTPUT"
 
-      - name: Welcome new imams and mosques
-        if: steps.token.outputs.skip != '1'
-        env:
-          ACCESS_TOKEN: ${{ steps.token.outputs.access }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          MAIL_FROM: ${{ vars.MAIL_FROM }}
-          SINCE: '2026-12-01'
-        run: node scripts/welcome-new-members.mjs
-
-      # Runs even if the welcome step failed.
-      - name: Announce new mosques to the imams
+      - name: Supabase role claim for new accounts
         if: ${{ !cancelled() && steps.token.outcome == 'success' && steps.token.outputs.skip != '1' }}
         env:
           ACCESS_TOKEN: ${{ steps.token.outputs.access }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          SINCE: '2026-12-11'
-        run: node scripts/announce-new-mosques.mjs
+        run: node scripts/ensure-role-claims.mjs
 
-      # Runs even if the steps above failed.
-      - name: E-mail contact messages
-        if: ${{ !cancelled() && steps.token.outcome == 'success' && steps.token.outputs.skip != '1' && steps.token.outputs.resend == '1' }}
+      - name: Health check
+        if: ${{ !cancelled() && steps.secrets.outputs.skip != '1' }}
         env:
-          ACCESS_TOKEN: ${{ steps.token.outputs.access }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          MAIL_FROM: ${{ vars.MAIL_FROM }}
-          SINCE: '2026-12-02'
-        run: node scripts/email-feedback.mjs
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node scripts/health-check.mjs

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, increment, onSnapshot, setDoc } from 'firebase/firestore';
 import { Eye, Headphones } from 'lucide-react';
 import React from 'react';
-import { db } from '../firebase';
+import { supabase } from '../supabase';
+import { maybe, must } from './errors';
+import { subscribeLive } from './live';
 
 /**
  * Anonymous counters per profile: how often an imam / mosque card was opened and how often the recitation
- * was played. profileStats/{imam|mosque}_{id} = { views, plays }. Anyone may add exactly +1 (firestore.rules),
+ * was played. public.profile_stats "{imam|mosque}_{id}" = { views, plays }. Anyone may add exactly +1 (bump_profile_stat),
  * only admins can read. Counted once per browser session and never for the owner or an admin.
  */
 export type ProfileKind = 'imam' | 'mosque';
@@ -29,28 +30,32 @@ function once(key: string): boolean {
   return true;
 }
 
-const ref = (kind: ProfileKind, id: string) => doc(db, 'profileStats', `${kind}_${id}`);
+const bump = (id: string, field: 'views' | 'plays') =>
+  must(supabase.rpc('bump_profile_stat', { p_id: id, p_field: field })).catch((e) => console.warn('[profileStats]', e));
 
 export function countProfileView(kind: ProfileKind, id: string) {
   if (typeof navigator !== 'undefined' && navigator.webdriver) return;
   if (!once(`v:${kind}:${id}`)) return;
-  setDoc(ref(kind, id), { views: increment(1) }, { merge: true }).catch((e) => console.warn('[profileStats]', e));
+  void bump(`${kind}_${id}`, 'views');
 }
 
 export function countRecitationPlay(imamId: string) {
   if (typeof navigator !== 'undefined' && navigator.webdriver) return;
   if (!once(`p:imam:${imamId}`)) return;
-  setDoc(ref('imam', imamId), { plays: increment(1) }, { merge: true }).catch((e) => console.warn('[profileStats]', e));
+  void bump(`imam_${imamId}`, 'plays');
 }
+
+const toStat = (r: { views?: number; plays?: number } | null): ProfileStat => ({ views: Number(r?.views) || 0, plays: Number(r?.plays) || 0 });
 
 /** Admin only: every counter, keyed "imam_<id>" / "mosque_<id>". */
 export function useProfileStats(enabled: boolean): Map<string, ProfileStat> {
   const [stats, setStats] = useState<Map<string, ProfileStat>>(new Map());
   useEffect(() => {
     if (!enabled) return;
-    return onSnapshot(
-      collection(db, 'profileStats'),
-      (snap) => setStats(new Map(snap.docs.map((d) => [d.id, { views: Number(d.data().views) || 0, plays: Number(d.data().plays) || 0 }]))),
+    return subscribeLive(
+      [{ table: 'profile_stats' }],
+      async () => new Map((await must(supabase.from('profile_stats').select('*'))).map((r) => [r.id as string, toStat(r)])),
+      setStats,
       (err) => console.warn('[profileStats]', err)
     );
   }, [enabled]);
@@ -62,9 +67,11 @@ export function useProfileStat(kind: ProfileKind, id: string | undefined, enable
   const [stat, setStat] = useState<ProfileStat | null>(null);
   useEffect(() => {
     if (!enabled || !id) return;
-    return onSnapshot(
-      ref(kind, id),
-      (s) => setStat({ views: Number(s.data()?.views) || 0, plays: Number(s.data()?.plays) || 0 }),
+    const key = `${kind}_${id}`;
+    return subscribeLive(
+      [{ table: 'profile_stats', filter: `id=eq.${key}` }],
+      async () => toStat(await maybe(supabase.from('profile_stats').select('views, plays').eq('id', key).maybeSingle())),
+      setStat,
       () => setStat(null)
     );
   }, [kind, id, enabled]);

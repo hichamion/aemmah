@@ -1,14 +1,21 @@
 import type { ImamProfile, KhateebInfo } from '../types';
 import { locale, t as tr } from '../i18n';
+import { SUPABASE_URL } from '../config';
 // Default picture for imams without a photo (public/default-imam.jpg).
 export const DEFAULT_IMAM_SILHOUETTE_AVATAR = `${import.meta.env.BASE_URL}default-imam.jpg`;
 
+/** Public pictures uploaded through the site (bucket "photos" of the Supabase project). */
+const PHOTO_PREFIX = `${SUPABASE_URL}/storage/v1/object/public/photos/`;
+/** An uploaded picture: stored in the site's bucket, or a compressed data URL not uploaded yet (form preview). */
+const isOwnPicture = (photo?: string) =>
+  !!photo && (/^data:image\/(jpeg|png|webp);base64,/.test(photo) || (photo.startsWith(PHOTO_PREFIX) && !photo.includes('..')));
+
 /**
- * Returns a safe avatar URL: an uploaded photo (compressed JPEG data URL) or the default silhouette.
+ * Returns a safe avatar URL: an uploaded photo or the default silhouette.
  * Anything else (external URLs, javascript:, etc.) falls back to the default avatar.
  */
 export function getSafeImamAvatar(photo?: string): string {
-  if (photo && /^data:image\/(jpeg|png|webp);base64,/.test(photo)) return photo;
+  if (isOwnPicture(photo)) return photo!;
   return DEFAULT_IMAM_SILHOUETTE_AVATAR;
 }
 
@@ -28,7 +35,7 @@ export const DEFAULT_MOSQUE_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponen
 
 /** Safe mosque picture: an uploaded compressed image, or the default illustration. */
 export function getSafeMosquePhoto(photo?: string): string {
-  if (photo && /^data:image\/(jpeg|png|webp);base64,/.test(photo)) return photo;
+  if (isOwnPicture(photo)) return photo!;
   return DEFAULT_MOSQUE_IMAGE;
 }
 

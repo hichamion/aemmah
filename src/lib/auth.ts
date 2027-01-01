@@ -15,20 +15,23 @@ import {
   signOut,
   User,
 } from 'firebase/auth';
-import { doc, getDoc, getDocFromServer, onSnapshot } from 'firebase/firestore';
-import { auth, db, facebookProvider, googleProvider } from '../firebase';
+import { auth, facebookProvider, googleProvider } from '../firebase';
+import { supabase } from '../supabase';
 import { UserProfile, UserRole } from '../types';
 import { clearContactCache } from './db';
-import { ADMIN_EMAIL } from '../config';
+import { maybe } from './errors';
+import { fromRow } from './rows';
+import { subscribeLive } from './live';
+import { ADMIN_EMAIL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../config';
 import { currentLang } from '../i18n';
 import { t } from '../i18n';
 
 export interface AuthState {
   /** Firebase Auth user (null = signed out). */
   firebaseUser: User | null;
-  /** Firestore profile (null = signed in but onboarding not finished). */
+  /** Profile in public.users (null = signed in but onboarding not finished). */
   profile: UserProfile | null;
-  /** True if a document admins/{uid} exists. Create it manually in the Firebase console. */
+  /** True for the verified admin mailbox, or if a row in public.admins has the uid (added in the SQL editor). */
   isAdmin: boolean;
   /** Role used by the UI. */
   role: UserRole;
@@ -46,6 +49,44 @@ export interface AuthState {
 /** Asks useAuthState to read the profile again from the server (e.g. onboarding found an existing account). */
 export function refreshProfile() {
   window.dispatchEvent(new Event('aemmah-profile-refresh'));
+}
+
+/**
+ * Supabase accepts a Firebase ID token as a signed-in user only if it carries the custom claim
+ * role = "authenticated". Existing accounts got it once (scripts/migration/backfill-role-claims.mjs); a new
+ * account asks the function supabase/functions/firebase-role to add it (keeping any other claim), then takes a
+ * fresh token. Resolves to false if the claim could not be obtained (the site then works as for a visitor and
+ * tries again later).
+ */
+const rolePromises = new Map<string, Promise<boolean>>();
+export function ensureSupabaseRole(user: User): Promise<boolean> {
+  let p = rolePromises.get(user.uid);
+  if (!p) {
+    p = (async () => {
+      const hasRole = async (force: boolean) => (await user.getIdTokenResult(force)).claims.role === 'authenticated';
+      if (await hasRole(false)) return true;
+      // A session opened before the claim was added: a fresh token has it.
+      if (await hasRole(true)) return finish();
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/firebase-role`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${await user.getIdToken()}`, apikey: SUPABASE_PUBLISHABLE_KEY },
+      });
+      if (!res.ok) throw new Error(`firebase-role: HTTP ${res.status}`);
+      if (await hasRole(true)) return finish();
+      return false;
+    })().catch((err) => {
+      console.warn('[auth] role claim', err);
+      rolePromises.delete(user.uid); // try again on the next load
+      return false;
+    });
+    rolePromises.set(user.uid, p);
+  }
+  return p;
+  async function finish() {
+    // Realtime keeps the token it connected with until its next heartbeat: give it the new one now.
+    await supabase.realtime.setAuth(await user.getIdToken()).catch(() => {});
+    return true;
+  }
 }
 
 /**
@@ -82,6 +123,8 @@ export function useAuthState(): AuthState {
         clearContactCache();
         setFirebaseUser(u);
         setAuthReady(true);
+        // Live lists listen with the token of whoever is signed in now (null: as a visitor).
+        void (u ? u.getIdToken() : Promise.resolve(null)).then((token) => supabase.realtime.setAuth(token)).catch(() => {});
       }),
     []
   );
@@ -89,53 +132,50 @@ export function useAuthState(): AuthState {
   const currentUid = firebaseUser?.uid ?? null;
 
   useEffect(() => {
-    if (!currentUid) return;
+    if (!currentUid || !firebaseUser) return;
 
     let cancelled = false;
-    const ref = doc(db, 'users', currentUid);
     let retry: number | undefined;
     let tries = 0;
-    // Reads the profile from the server; on failure tries again a few times (5 s, 10 s, 20 s…).
-    const fromServer = () => {
-      window.clearTimeout(retry);
-      getDocFromServer(ref)
-        .then((snap) => {
-          if (!cancelled) setProfileState({ uid: currentUid, profile: snap.exists() ? (snap.data() as UserProfile) : null, confirmed: true });
-        })
-        .catch((err) => {
-          console.error('[users] server read', err);
-          if (!cancelled && tries < 6) retry = window.setTimeout(fromServer, 5000 * 2 ** tries++);
-        });
+    const user = firebaseUser;
+    // The profile, live. A load only counts as an answer once the token carries the role claim: without it the
+    // database answers as to a visitor (no rows), which must not be taken for «no profile» (onboarding).
+    const load = async () => {
+      if (!(await ensureSupabaseRole(user))) throw Object.assign(new Error('role claim missing'), { code: 'unavailable' });
+      const row = await maybe(supabase.from('users').select('*').eq('uid', currentUid).maybeSingle());
+      return row ? fromRow<UserProfile>(row) : null;
     };
-    const unsub = onSnapshot(
-      ref,
-      { includeMetadataChanges: true },
-      (snap) => {
-        if (snap.exists()) setProfileState({ uid: currentUid, profile: snap.data() as UserProfile, confirmed: true });
-        else if (!snap.metadata.fromCache) setProfileState({ uid: currentUid, profile: null, confirmed: true });
-        else {
-          // Offline: unknown yet. Keep a profile already loaded, and ask the server directly.
+    let unsub = () => {};
+    const start = () => {
+      unsub();
+      unsub = subscribeLive(
+        [{ table: 'users', filter: `uid=eq.${currentUid}` }],
+        load,
+        (profile) => {
+          tries = 0;
+          if (!cancelled) setProfileState({ uid: currentUid, profile, confirmed: true });
+        },
+        (err) => {
+          console.error('[users]', err);
+          if (cancelled) return;
+          // Keep a profile already loaded; otherwise «unknown» (not «none»), and try again (5 s, 10 s, 20 s…).
           setProfileState((s) => (s.uid === currentUid && s.profile ? s : { uid: currentUid, profile: null, confirmed: false }));
-          fromServer();
+          window.clearTimeout(retry);
+          if (tries < 6) retry = window.setTimeout(start, 5000 * 2 ** tries++);
         }
-      },
-      (err) => {
-        console.error('[users]', err);
-        setProfileState((s) => (s.uid === currentUid && s.profile ? s : { uid: currentUid, profile: null, confirmed: false }));
-        fromServer();
-      }
-    );
+      );
+    };
+    start();
     const onRefresh = () => {
       tries = 0;
-      fromServer();
+      start();
     };
     window.addEventListener('aemmah-profile-refresh', onRefresh);
 
-    const user = firebaseUser;
     (async () => {
-      if (user && (await isAdminMailbox(user))) return true;
-      const snap = await getDoc(doc(db, 'admins', currentUid));
-      return snap.exists();
+      if (!(await ensureSupabaseRole(user))) return false;
+      if (await isAdminMailbox(user)) return true;
+      return !!(await maybe(supabase.from('admins').select('uid').eq('uid', currentUid).maybeSingle()));
     })()
       .then((isAdmin) => !cancelled && setAdminState({ uid: currentUid, isAdmin }))
       .catch(() => !cancelled && setAdminState({ uid: currentUid, isAdmin: false }));

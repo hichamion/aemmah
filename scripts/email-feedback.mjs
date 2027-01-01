@@ -5,53 +5,28 @@
  * (kept apart from aemmah.com, whose mail is Zoho's), with Reply-To set to the visitor's e-mail when there is one.
  * Run by .github/workflows/hourly-jobs.yml.
  *
- * Only messages created on or after SINCE are sent, each one once: the job keeps feedbackEmails/{id}, and
- * how far it got in jobState/email-feedback (no website user can read or write either collection).
+ * Only messages created on or after SINCE are sent, each one once: the job keeps feedback_emails (id = message
+ * id), and how far it got in job_state 'email-feedback' (no website user can read or write either table).
  *
  * Environment:
- *   ACCESS_TOKEN    OAuth token with the cloud-platform scope (the emulators accept "owner")
- *   PROJECT_ID      Firebase project id
- *   DATABASE_ID     Firestore database id
+ *   SUPABASE_URL, SUPABASE_SECRET_KEY   the project and its secret key (the tables bypass row level security)
  *   RESEND_API_KEY  Resend API key (Sending access is enough)
  *   MAIL_FROM       default «منصة أئمة <contact@alerts.aemmah.com>»; the domain must be verified in Resend
  *   MAIL_TO         default admin@aemmah.com
  *   SINCE           ISO date; older messages are skipped (default 2026-12-02)
  *   DRY_RUN=1       only list what would be sent
- *   FIRESTORE_BASE  default https://firestore.googleapis.com   (emulator: http://127.0.0.1:8085)
  *   RESEND_BASE     default https://api.resend.com
  */
+import { pathToFileURL } from 'node:url';
+import { appendSummary, inList, supabaseAdmin } from './lib/admin-clients.mjs';
 
 const env = process.env;
-const TOKEN = env.ACCESS_TOKEN;
-const PROJECT = env.PROJECT_ID;
-const DATABASE = env.DATABASE_ID || '(default)';
 const RESEND_KEY = env.RESEND_API_KEY;
 const FROM = env.MAIL_FROM || 'منصة أئمة <contact@alerts.aemmah.com>';
 const TO = env.MAIL_TO || 'admin@aemmah.com';
 const SINCE = env.SINCE || '2026-12-02';
 const DRY = env.DRY_RUN === '1';
-const FS = (env.FIRESTORE_BASE || 'https://firestore.googleapis.com').replace(/\/$/, '');
 const RESEND = (env.RESEND_BASE || 'https://api.resend.com').replace(/\/$/, '');
-
-if (!TOKEN || !PROJECT || (!RESEND_KEY && !DRY)) {
-  console.error('ACCESS_TOKEN, PROJECT_ID and RESEND_API_KEY are required.');
-  process.exit(1);
-}
-
-const ROOT = `projects/${PROJECT}/databases/${DATABASE}/documents`;
-const headers = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json', 'x-goog-user-project': PROJECT };
-
-async function api(method, url, body) {
-  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  if (res.status === 404 && method === 'GET') return null;
-  const text = await res.text();
-  if (!res.ok) throw new Error(`${method} ${url} → ${res.status} ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : null;
-}
-
-const str = (v) => ({ stringValue: String(v) });
-const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, str(v)]));
-const get = (doc, k) => doc.fields?.[k]?.stringValue ?? '';
 
 const KINDS = { message: 'رسالة', suggestion: 'اقتراح', problem: 'مشكلة' };
 const isEmail = (s) => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(s);
@@ -154,7 +129,7 @@ ${ADMIN_URL}`,
 async function send(id, email) {
   const res = await fetch(`${RESEND}/emails`, {
     method: 'POST',
-    // Same key for 24 h → Resend sends it only once, even if the job is retried before feedbackEmails/{id} is written.
+    // Same key for 24 h → Resend sends it only once, even if the job is retried before its feedback_emails row is written.
     headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `feedback-${id}` },
     body: JSON.stringify(email),
   });
@@ -164,39 +139,38 @@ async function send(id, email) {
 }
 
 /**
- * Where the last run got to: jobState/email-feedback.createdAt. Each run only reads messages from a day before
- * that point on, so a run with nothing new costs ~2 reads however many messages there are (the free Firestore
- * plan allows 50,000 reads a day for the whole site). createdAt comes from the visitor's clock, hence the day
- * of overlap; feedbackEmails/{id} keeps a message from being sent twice.
+ * Where the last run got to: job_state 'email-feedback'.createdAt. Each run only reads messages from a day before
+ * that point on; feedback_emails keeps a message from being sent twice.
  */
-const STATE = `${FS}/v1/${ROOT}/jobState/email-feedback`;
+const STATE = 'email-feedback';
 const OVERLAP_MS = 24 * 60 * 60 * 1000;
 
 async function main() {
+  if (!RESEND_KEY && !DRY) {
+    console.error('RESEND_API_KEY is required.');
+    process.exit(1);
+  }
+  const db = supabaseAdmin();
   const startedAt = new Date().toISOString();
-  const state = await api('GET', STATE);
-  const saved = state ? get(state, 'createdAt') : '';
+  const saved = (await db.state(STATE))?.createdAt || '';
   const dayBefore = saved ? new Date(Date.parse(saved) - OVERLAP_MS).toISOString() : '';
   const from = dayBefore > SINCE ? dayBefore : SINCE;
-  const out = await api('POST', `${FS}/v1/${ROOT}:runQuery`, {
-    structuredQuery: {
-      from: [{ collectionId: 'feedback' }],
-      where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: str(from) } },
-      orderBy: [{ field: { fieldPath: 'createdAt' } }],
-    },
-  });
-  const items = (out || []).filter((r) => r.document).map((r) => r.document);
+  const items = await db.select('feedback', `select=*&created_at=gte.${encodeURIComponent(from)}&order=created_at`);
+  const done = new Set(items.length ? (await db.select('feedback_emails', `select=id&id=${encodeURIComponent(inList(items.map((d) => d.id)))}`)).map((r) => r.id) : []);
   let sent = 0;
   let failed = 0;
   for (const d of items) {
-    const id = d.name.split('/').pop();
-    if (await api('GET', `${FS}/v1/${ROOT}/feedbackEmails/${id}`)) continue; // already e-mailed
-    const f = Object.fromEntries(['kind', 'name', 'email', 'message', 'senderUid', 'createdAt'].map((k) => [k, get(d, k)]));
+    const id = d.id;
+    if (done.has(id)) continue; // already e-mailed
+    const f = {
+      kind: d.kind || '', name: d.name || '', email: d.email || '', message: d.message || '', senderUid: d.sender_uid || '',
+      createdAt: new Date(d.created_at).toISOString(),
+    };
     console.log(`${DRY ? '[dry run] ' : ''}e-mail → ${KINDS[f.kind] || f.kind} from ${oneLine(f.name, 120) || '?'} (${id})`);
     if (DRY) continue;
     try {
       const resendId = await send(id, feedbackEmail(id, f));
-      await api('PATCH', `${FS}/v1/${ROOT}/feedbackEmails/${id}`, { fields: fields({ sentAt: new Date().toISOString(), resendId }) });
+      await db.upsert('feedback_emails', [{ id, sent_at: new Date().toISOString(), resend_id: resendId }]);
       sent++;
     } catch (e) {
       // Keep going; it is tried again on the next run.
@@ -204,17 +178,13 @@ async function main() {
       failed++;
     }
   }
-  // Move forward only when everything went out (a failed one must stay in the window), and never past now,
-  // in case a visitor's clock is ahead.
-  const newest = items.length ? get(items[items.length - 1], 'createdAt') : '';
-  const next = newest < startedAt ? newest : startedAt;
-  if (!DRY && !failed && next > saved) await api('PATCH', STATE, { fields: fields({ createdAt: next, updatedAt: startedAt }) });
+  // Move forward only when everything went out (a failed one must stay in the window), and never past now.
+  const newest = items.length ? new Date(items[items.length - 1].created_at).toISOString() : '';
+  const next = newest && newest < startedAt ? newest : startedAt;
+  if (!DRY && !failed && next > saved) await db.saveState(STATE, { createdAt: next, updatedAt: startedAt });
   console.log(`${sent} e-mail(s) ${DRY ? 'would be ' : ''}sent to ${TO}${failed ? `, ${failed} failed` : ''}; ${items.length} message(s) read since ${from}.`);
-  if (env.GITHUB_STEP_SUMMARY) {
-    const { appendFileSync } = await import('node:fs');
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Contact-form e-mails\n${sent} sent to ${TO}${failed ? `, **${failed} failed**` : ''} (${items.length} messages read since ${from}).\n`);
-  }
+  await appendSummary(`### Contact-form e-mails\n${sent} sent to ${TO}${failed ? `, **${failed} failed**` : ''} (${items.length} messages read since ${from}).`);
   if (failed) process.exit(1);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e.message); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e.message); process.exit(1); });

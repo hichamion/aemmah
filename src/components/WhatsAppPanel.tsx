@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import { CheckCircle2, ExternalLink, Loader2, MessageCircle, Search, Send } from 'lucide-react';
-import { db } from '../firebase';
+import { supabase } from '../supabase';
+import { must } from '../lib/errors';
+import { fromRow } from '../lib/rows';
 import { ImamContact, ImamProfile } from '../types';
 import { imamRole, isKhateeb } from '../utils/helpers';
 import { countryFromText, DIAL_COUNTRIES, isInternationalPhone, toInternational } from '../utils/phone';
@@ -60,10 +61,10 @@ export const WhatsAppPanel: React.FC<{ imams: ImamProfile[] }> = ({ imams }) => 
   });
 
   useEffect(() => {
-    getDocs(collection(db, 'imamContacts'))
-      .then((snap) => {
+    must(supabase.from('imam_contacts').select('*'))
+      .then((rows) => {
         const m: Record<string, ImamContact> = {};
-        snap.docs.forEach((d) => (m[d.id] = d.data() as ImamContact));
+        rows.forEach((r) => (m[r.imam_id as string] = fromRow<ImamContact>(r)));
         setContacts(m);
       })
       .catch((e) => setError(e?.code || e?.message || 'تعذر تحميل الأرقام.'));
@@ -109,7 +110,7 @@ export const WhatsAppPanel: React.FC<{ imams: ImamProfile[] }> = ({ imams }) => 
     let done = 0;
     for (const f of items.filter((x) => [x.phone, x.whatsapp].every((n) => !n || isInternationalPhone(n)))) {
       try {
-        await setDoc(doc(db, 'imamContacts', f.imam.id), { phone: f.phone, whatsapp: f.whatsapp }, { merge: true });
+        await must(supabase.from('imam_contacts').update({ phone: f.phone, whatsapp: f.whatsapp }).eq('imam_id', f.imam.id));
         next[f.imam.id] = { ...next[f.imam.id], phone: f.phone, whatsapp: f.whatsapp };
         done++;
       } catch (e) {
